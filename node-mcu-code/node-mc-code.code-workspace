@@ -1,0 +1,12 @@
+{
+	"folders": [
+		{
+			"path": "../node-mc-code"
+		},
+		{
+			"name": "node-mcu-code",
+			"path": "."
+		}
+	],
+	"settings": {}
+}
