@@ -1,10 +1,12 @@
-using Microsoft.Data.SqlClient;
-using Microsoft.Extensions.Configuration;
+//using Microsoft.Data.SqlClient;
 
+//Changed the used libraries to match the new MySQL decision
+using MySqlConnector;
+using Microsoft.Extensions.Configuration;
 namespace WebApiNCapas.Data;
 
 /// <summary>
-/// Fábrica de conexiones a SQL Server usando ADO.NET puro.
+/// Fábrica de conexiones a MySQL usando ADO.NET puro.
 /// Obtiene la cadena de conexión desde appsettings.json.
 /// </summary>
 public class DbConnectionFactory
@@ -18,11 +20,11 @@ public class DbConnectionFactory
     }
 
     /// <summary>
-    /// Crea y devuelve una nueva instancia de SqlConnection.
+    /// Crea y devuelve una nueva instancia de MySqlConnection.
     /// La responsabilidad de abrirla y cerrarla con 'using' / 'await using' es del repositorio.
     /// </summary>
-    public SqlConnection CreateConnection()
+    public MySqlConnection CreateConnection()
     {
-        return new SqlConnection(_connectionString);
+        return new MySqlConnection(_connectionString);
     }
 }

@@ -1,0 +1,47 @@
+id,Nombre,Biblioteca de figuras,ID de página,Contenido por,Grupo,Origen de línea,Destino de la línea,Flecha de origen,Flecha de destino,Estado,Área de texto 1,Área de texto 2,Área de texto 3,Área de texto 4,Área de texto 5,Área de texto 6,Área de texto 7,Área de texto 8,Área de texto 9,Área de texto 10,Área de texto 11,Área de texto 12,Área de texto 13,Área de texto 14,Área de texto 15,Área de texto 16,Área de texto 17,Área de texto 18,Área de texto 19,Área de texto 20,Área de texto 21,Área de texto 22,Área de texto 23,Área de texto 24,Área de texto 25,Área de texto 26,Área de texto 27,Comentarios,Notas,ID de figura
+1,Documento,,,,,,,,,Borrador,Modelo Relacional - Reto,,,,,,,,,,,,,,,,,,,,,,,,,,,,,010005c5-1c91-4855-a67a-710a164d3df0
+2,Página,,,,,,,,,,Página 1,,,,,,,,,,,,,,,,,,,,,,,,,,,,,0_0
+3,"Entidad (Clave, Campo)",Relación entre entidades,2,,,,,,,,USUARIO,PK,id_usuario,,nombre,,apellido_pat,,apellido_mat,,telefono,,correo,,tipo_usuario,,,,,,,,,,,,,,,qO5Pl9wZJAgg
+4,"Entidad (Clave, Campo)",Relación entre entidades,2,,,,,,,,TARJETA_RFID,PK,id_tarjeta,,uid_hash,,estado,,fecha_asignacion,FK,id_usuario,,,,,,,,,,,,,,,,,,,QO5P2t_8gVsy
+5,"Entidad (Clave, Campo)",Relación entre entidades,2,,,,,,,,VIAJE,PK,id_viaje,,origen,,destino,,fecha_salida,,hora_salida,,fecha_llegada,,hora_llegada,,estado_viaje,FK,id_laboratorista,FK,id_transportista,FK,id_doctor,FK,id_vehiculo,FK,id_caja,,,QO5P0b75dMVc
+6,"Entidad (Clave, Campo)",Relación entre entidades,2,,,,,,,,LOTE,PK,id_lote,,numero_lote,,cantidad,,fecha_fabricacion,,fecha_caducidad,FK,id_vacuna,FK,id_viaje,,,,,,,,,,,,,,,QO5PztEie1tH
+7,"Entidad (Clave, Campo)",Relación entre entidades,2,,,,,,,,VACUNA,PK,id_vacuna,,nombre_vacuna,,fabricante,,temp_min,,temp_max,,,,,,,,,,,,,,,,,,,QO5P44d-mWBT
+8,"Entidad (Clave, Campo)",Relación entre entidades,2,,,,,,,,VEHICULO,PK,id_vehiculo,,placas,,marca,,modelo,,,,,,,,,,,,,,,,,,,,,QO5PR5vDsGm7
+9,"Entidad (Clave, Campo)",Relación entre entidades,2,,,,,,,,REGISTRO_ACCESO,PK,id_acceso,,uid_detectado_hash,,fecha_hora,,resultado,,motivo,FK,id_viaje,FK,id_tarjeta,,,,,,,,,,,,,,,gP5PtWWiUnEQ
+10,"Entidad (Clave, Campo)",Relación entre entidades,2,,,,,,,,NODO,PK,id_nodo,,nombre_nodo,,modelo_microcontrolador,,direccion_mac,,ubicacion,,estado_nodo,FK,id_caja,,,,,,,,,,,,,,,gP5PzOtvyoLk
+11,"Entidad (Clave, Campo)",Relación entre entidades,2,,,,,,,,CAJA,PK,id_caja,,descripcion,,capacidad,,estado_caja,,,,,,,,,,,,,,,,,,,,,gP5PY8WFNTyP
+12,"Entidad (Clave, Campo)",Relación entre entidades,2,,,,,,,,SENSOR,PK,id_sensor,,nombre_sensor,,modelo_sensor,,tipo_sensor,,estado_sensor,FK,id_nodo,,,,,,,,,,,,,,,,,gP5P6h3SdlMt
+13,"Entidad (Clave, Campo)",Relación entre entidades,2,,,,,,,,ACTUADOR,PK,id_actuador,,nombre_actuador,,tipo_actuador,,modelo_act,,estado_actual,FK,id_nodo,,,,,,,,,,,,,,,,,hP5P_HhFf2Yz
+14,"Entidad (Clave, Campo)",Relación entre entidades,2,,,,,,,,LECTURA,PK,id_lectura,,valor,,fecha_hora,,estado_lectura,FK,id_sensor,FK,id_variable,FK,id_viaje,,,,,,,,,,,,,,,hP5PIbWENefL
+15,"Entidad (Clave, Campo)",Relación entre entidades,2,,,,,,,,VARIABLE,PK,id_variable,,nombre_variable,,unidad_medida,,,,,,,,,,,,,,,,,,,,,,,hP5PQIdbvrVF
+16,"Entidad (Clave, Campo)",Relación entre entidades,2,,,,,,,,MIDE,"PK,FK",id_sensor,"PK,FK",id_variable,,,,,,,,,,,,,,,,,,,,,,,,,hP5Pai~VxAwh
+17,"Entidad (Clave, Campo)",Relación entre entidades,2,,,,,,,,EVENTO,PK,id_evento,,tipo_evento,,fecha_hora_evento,,desc_evento,,accion,,motivo,FK,id_viaje,FK,id_nodo,FK,id_actuador,,,,,,,,,,,gP5PMmSJxaDX
+18,Texto,Estándar,2,,,,,,,,1,,,,,,,,,,,,,,,,,,,,,,,,,,,,,​-15P1Btt.Hip
+19,Texto,Estándar,2,,,,,,,,0..*,,,,,,,,,,,,,,,,,,,,,,,,,,,,,v25PpUNLiuYz
+20,Texto,Estándar,2,,,,,,,,1,,,,,,,,,,,,,,,,,,,,,,,,,,,,,w25P1rKp5GKb
+21,Texto,Estándar,2,,,,,,,,0..*,,,,,,,,,,,,,,,,,,,,,,,,,,,,,J25P_zBL-tD~
+22,Texto,Estándar,2,,,,,,,,1,,,,,,,,,,,,,,,,,,,,,,,,,,,,,K25PKrGJ6qVO
+23,Texto,Estándar,2,,,,,,,,0..*,,,,,,,,,,,,,,,,,,,,,,,,,,,,,K25PV.wT2Fgv
+24,Texto,Estándar,2,,,,,,,,0..*,,,,,,,,,,,,,,,,,,,,,,,,,,,,,K25Ptj312mlF
+25,Texto,Estándar,2,,,,,,,,0..*,,,,,,,,,,,,,,,,,,,,,,,,,,,,,L25PCsPBCblH
+26,Línea,,2,,,3,4,None,None,,1,0..1,,,,,,,,,,,,,,,,,,,,,,,,,,,,QO5P_xmUrlG4
+27,Línea,,2,,,3,5,None,None,,0..*,,,,,,,,,,,,,,,,,,,,,,,,,,,,,QO5P5aXn7bwa
+28,Línea,,2,,,3,5,None,None,,0..*,,,,,,,,,,,,,,,,,,,,,,,,,,,,,QO5Pzy0AdI6.
+29,Línea,,2,,,3,5,None,None,,1,0..*,,,,,,,,,,,,,,,,,,,,,,,,,,,,QO5P2_wt8kOh
+30,Línea,,2,,,8,5,None,None,,0..*,1,,,,,,,,,,,,,,,,,,,,,,,,,,,,QO5PchDJiM9g
+31,Línea,,2,,,5,6,None,None,,1,1..*,,,,,,,,,,,,,,,,,,,,,,,,,,,,QO5PknrKxhic
+32,Línea,,2,,,7,6,None,None,,0..*,1,,,,,,,,,,,,,,,,,,,,,,,,,,,,QO5PKwz9pcZH
+33,Línea,,2,,,11,5,None,None,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,gP5Pyl-3LQpl
+34,Línea,,2,,,5,9,None,None,,0..*,0..*,,,,,,,,,,,,,,,,,,,,,,,,,,,,gP5P~WbpXyo8
+35,Línea,,2,,,4,9,None,None,,0..1,0..*,,,,,,,,,,,,,,,,,,,,,,,,,,,,gP5PcEWCmGED
+36,Línea,,2,,,5,17,None,None,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,gP5PGZ~N3ynO
+37,Línea,,2,,,10,17,None,None,,1,0..*,,,,,,,,,,,,,,,,,,,,,,,,,,,,gP5PGGSTbDXF
+38,Línea,,2,,,11,10,None,None,,1,,,,,,,,,,,,,,,,,,,,,,,,,,,,,gP5PQvutpS1d
+39,Línea,,2,,,10,12,None,None,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,gP5P7jpgty2D
+40,Línea,,2,,,12,16,None,None,,1..*,1..*,,,,,,,,,,,,,,,,,,,,,,,,,,,,hP5PPdE~daEF
+41,Línea,,2,,,13,17,None,None,,0..1,0..*,,,,,,,,,,,,,,,,,,,,,,,,,,,,hP5Pck4SEjT1
+42,Línea,,2,,,10,13,None,None,,5,2..3,,,,,,,,,,,,,,,,,,,,,,,,,,,,hP5PFx3jMzK~
+43,Línea,,2,,,15,16,None,None,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,hP5P6cggo1oW
+44,Línea,,2,,,12,14,None,None,,1,,,,,,,,,,,,,,,,,,,,,,,,,,,,,hP5PFhq3oUd6
+45,Línea,,2,,,15,14,None,None,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,hP5PHkCNvbCR
+46,Línea,,2,,,5,14,None,None,,1,,,,,,,,,,,,,,,,,,,,,,,,,,,,,hP5PkmQ_XRzQ

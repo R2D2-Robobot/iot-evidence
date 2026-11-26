@@ -1,5 +1,5 @@
 using System.Data;
-using Microsoft.Data.SqlClient;
+using MySqlConnector;
 using WebApiNCapas.Entities;
 
 namespace WebApiNCapas.Data;
@@ -7,10 +7,10 @@ namespace WebApiNCapas.Data;
 /// <summary>
 /// Implementación de IProductoRepository con ADO.NET NATIVO (sin ORM / sin Entity Framework).
 /// Ideal para fines didácticos:
-/// 1. Muestra la apertura explícita de conexiones (SqlConnection).
-/// 2. Configura comandos hacia Procedimientos Almacenados (SqlCommand con CommandType.StoredProcedure).
-/// 3. Asigna parámetros con tipos seguros (SqlParameter) para evitar SQL Injection.
-/// 4. Mapea manualmente las filas de resultados (SqlDataReader) hacia objetos C#.
+/// 1. Muestra la apertura explícita de conexiones (MySqlConnection).
+/// 2. Configura comandos hacia Procedimientos Almacenados (MySqlCommand con CommandType.StoredProcedure).
+/// 3. Asigna parámetros con tipos seguros (MySqlParameter) para evitar SQL Injection.
+/// 4. Mapea manualmente las filas de resultados (MySqlDataReader) hacia objetos C#.
 /// </summary>
 public class ProductoRepository : IProductoRepository
 {
@@ -22,7 +22,7 @@ public class ProductoRepository : IProductoRepository
     }
 
     /// <summary>
-    /// Ejecuta el SP 'sp_ObtenerProductos' y lee fila por fila mediante SqlDataReader.
+    /// Ejecuta el SP 'sp_ObtenerProductos' y lee fila por fila mediante MySqlDataReader.
     /// </summary>
     public async Task<IEnumerable<Producto>> ObtenerTodosAsync()
     {
@@ -33,7 +33,7 @@ public class ProductoRepository : IProductoRepository
         await connection.OpenAsync();
 
         // Creamos el comando indicando el nombre del Procedimiento Almacenado
-        await using var command = new SqlCommand("sp_ObtenerProductos", connection)
+        await using var command = new MySqlCommand("sp_ObtenerProductos", connection)
         {
             CommandType = CommandType.StoredProcedure
         };
@@ -58,13 +58,13 @@ public class ProductoRepository : IProductoRepository
         await using var connection = _connectionFactory.CreateConnection();
         await connection.OpenAsync();
 
-        await using var command = new SqlCommand("sp_ObtenerProductoPorId", connection)
+        await using var command = new MySqlCommand("sp_ObtenerProductoPorId", connection)
         {
             CommandType = CommandType.StoredProcedure
         };
 
         // Pasamos el parámetro @Id de forma tipada
-        command.Parameters.Add(new SqlParameter("@Id", SqlDbType.Int) { Value = id });
+        command.Parameters.Add(new MySqlParameter("@Id", MySqlDbType.Int32) { Value = id });
 
         await using var reader = await command.ExecuteReaderAsync();
 
@@ -84,19 +84,19 @@ public class ProductoRepository : IProductoRepository
         await using var connection = _connectionFactory.CreateConnection();
         await connection.OpenAsync();
 
-        await using var command = new SqlCommand("sp_CrearProducto", connection)
+        await using var command = new MySqlCommand("sp_CrearProducto", connection)
         {
             CommandType = CommandType.StoredProcedure
         };
 
         // Mapeo explícito de parámetros (Nombre, Descripcion, Precio, Stock)
-        command.Parameters.Add(new SqlParameter("@Nombre", SqlDbType.NVarChar, 100) { Value = producto.Nombre });
-        command.Parameters.Add(new SqlParameter("@Descripcion", SqlDbType.NVarChar, 250) 
+        command.Parameters.Add(new MySqlParameter("@Nombre", MySqlDbType.VarChar, 100) { Value = producto.Nombre });
+        command.Parameters.Add(new MySqlParameter("@Descripcion", MySqlDbType.VarChar, 250) 
         { 
             Value = (object?)producto.Descripcion ?? DBNull.Value 
         });
-        command.Parameters.Add(new SqlParameter("@Precio", SqlDbType.Decimal) { Precision = 10, Scale = 2, Value = producto.Precio });
-        command.Parameters.Add(new SqlParameter("@Stock", SqlDbType.Int) { Value = producto.Stock });
+        command.Parameters.Add(new MySqlParameter("@Precio", MySqlDbType.Decimal) { Precision = 10, Scale = 2, Value = producto.Precio });
+        command.Parameters.Add(new MySqlParameter("@Stock", MySqlDbType.Int32) { Value = producto.Stock });
 
         // ExecuteScalarAsync se usa cuando el SP retorna un único valor escalar (ej: SELECT SCOPE_IDENTITY())
         var resultado = await command.ExecuteScalarAsync();
@@ -111,19 +111,19 @@ public class ProductoRepository : IProductoRepository
         await using var connection = _connectionFactory.CreateConnection();
         await connection.OpenAsync();
 
-        await using var command = new SqlCommand("sp_ActualizarProducto", connection)
+        await using var command = new MySqlCommand("sp_ActualizarProducto", connection)
         {
             CommandType = CommandType.StoredProcedure
         };
 
-        command.Parameters.Add(new SqlParameter("@Id", SqlDbType.Int) { Value = producto.Id });
-        command.Parameters.Add(new SqlParameter("@Nombre", SqlDbType.NVarChar, 100) { Value = producto.Nombre });
-        command.Parameters.Add(new SqlParameter("@Descripcion", SqlDbType.NVarChar, 250) 
+        command.Parameters.Add(new MySqlParameter("@Id", MySqlDbType.Int32) { Value = producto.Id });
+        command.Parameters.Add(new MySqlParameter("@Nombre", MySqlDbType.VarChar, 100) { Value = producto.Nombre });
+        command.Parameters.Add(new MySqlParameter("@Descripcion", MySqlDbType.VarChar, 250) 
         { 
             Value = (object?)producto.Descripcion ?? DBNull.Value 
         });
-        command.Parameters.Add(new SqlParameter("@Precio", SqlDbType.Decimal) { Precision = 10, Scale = 2, Value = producto.Precio });
-        command.Parameters.Add(new SqlParameter("@Stock", SqlDbType.Int) { Value = producto.Stock });
+        command.Parameters.Add(new MySqlParameter("@Precio", MySqlDbType.Decimal) { Precision = 10, Scale = 2, Value = producto.Precio });
+        command.Parameters.Add(new MySqlParameter("@Stock", MySqlDbType.Int32) { Value = producto.Stock });
 
         var resultado = await command.ExecuteScalarAsync();
         int filasAfectadas = Convert.ToInt32(resultado);
@@ -138,12 +138,12 @@ public class ProductoRepository : IProductoRepository
         await using var connection = _connectionFactory.CreateConnection();
         await connection.OpenAsync();
 
-        await using var command = new SqlCommand("sp_EliminarProducto", connection)
+        await using var command = new MySqlCommand("sp_EliminarProducto", connection)
         {
             CommandType = CommandType.StoredProcedure
         };
 
-        command.Parameters.Add(new SqlParameter("@Id", SqlDbType.Int) { Value = id });
+        command.Parameters.Add(new MySqlParameter("@Id", MySqlDbType.Int32) { Value = id });
 
         var resultado = await command.ExecuteScalarAsync();
         int filasAfectadas = Convert.ToInt32(resultado);
@@ -152,9 +152,9 @@ public class ProductoRepository : IProductoRepository
 
     /// <summary>
     /// Método auxiliar didáctico: muestra a los estudiantes cómo leer cada columna
-    /// de un SqlDataReader y verificar si contiene DBNull.
+    /// de un MySqlDataReader y verificar si contiene DBNull.
     /// </summary>
-    private static Producto MapearProductoDesdeReader(SqlDataReader reader)
+    private static Producto MapearProductoDesdeReader(MySqlDataReader reader)
     {
         return new Producto
         {
