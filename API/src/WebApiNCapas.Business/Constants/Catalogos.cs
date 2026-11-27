@@ -1,0 +1,78 @@
+namespace WebApiNCapas.Business.Constants;
+
+/// <summary>
+/// Valores permitidos que la base de datos no valida por sí sola (tipos de sensor,
+/// actuador y evento) y los estados que usa la lógica de negocio.
+/// Las comparaciones no distinguen mayúsculas/minúsculas, igual que MySQL.
+/// </summary>
+public static class Catalogos
+{
+    public static readonly StringComparer Comparador = StringComparer.OrdinalIgnoreCase;
+
+    /// <summary>Valores de sensor.tipo_sensor.</summary>
+    public static class TiposSensor
+    {
+        public const string Movimiento = "MOVIMIENTO";   // PIR
+        public const string Luz = "LUZ";                 // Fotorresistencia (LDR)
+
+        public static readonly HashSet<string> Todos = new(Comparador) { Movimiento, Luz };
+    }
+
+    /// <summary>Valores de actuador.tipo_actuador.</summary>
+    public static class TiposActuador
+    {
+        public const string Led = "LED";
+        public const string Buzzer = "BUZZER";
+
+        public static readonly HashSet<string> Todos = new(Comparador) { Led, Buzzer };
+    }
+
+    /// <summary>Valores de evento.tipo_evento.</summary>
+    public static class TiposEvento
+    {
+        public const string NodoIniciado = "NODO_INICIADO";
+        public const string MovimientoDetectado = "MOVIMIENTO_DETECTADO";
+        public const string CajaAbierta = "CAJA_ABIERTA";
+        public const string AlarmaApagada = "ALARMA_APAGADA";
+
+        public static readonly HashSet<string> Todos = new(Comparador)
+        {
+            NodoIniciado, MovimientoDetectado, CajaAbierta, AlarmaApagada
+        };
+    }
+
+    /// <summary>Acción que reporta el nodo y el estado de actuador que le corresponde.</summary>
+    public static class Acciones
+    {
+        public const string Encender = "ENCENDER";
+        public const string Apagar = "APAGAR";
+
+        public static readonly Dictionary<string, string> EstadoResultante = new(Comparador)
+        {
+            [Encender] = EstadosActuador.Encendido,
+            [Apagar] = EstadosActuador.Apagado
+        };
+    }
+
+    /// <summary>Valores de actuador.estado_actual (CHECK chk_actuador_estado).</summary>
+    public static class EstadosActuador
+    {
+        public const string Encendido = "ENCENDIDO";
+        public const string Apagado = "APAGADO";
+        public const string Falla = "FALLA";
+    }
+
+    /// <summary>Valores de lectura.estado_lectura (CHECK chk_lectura_estado).</summary>
+    public static class EstadosLectura
+    {
+        public const string Normal = "NORMAL";
+        public const string Alerta = "ALERTA";
+        public const string Error = "ERROR";
+    }
+
+    /// <summary>Estado que deben tener el nodo y el sensor para aceptar datos.</summary>
+    public const string EstadoActivo = "ACTIVO";
+
+    /// <summary>Estado del viaje al que se asocian las lecturas y eventos.</summary>
+    public const string ViajeEnCurso = "EN_CURSO";
+}

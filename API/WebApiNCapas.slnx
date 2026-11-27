@@ -5,4 +5,7 @@
     <Project Path="src/WebApiNCapas.Data/WebApiNCapas.Data.csproj" />
     <Project Path="src/WebApiNCapas.Entities/WebApiNCapas.Entities.csproj" />
   </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/WebApiNCapas.Business.Tests/WebApiNCapas.Business.Tests.csproj" />
+  </Folder>
 </Solution>

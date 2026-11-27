@@ -1,6 +1,82 @@
-@WebApiNCapas.Api_HostAddress = http://localhost:5057
+### ===============================================================
+### Pruebas de la API iot_cadena_frio (VS Code: extensión REST Client;
+### Visual Studio / Rider: abrir este archivo y presionar "Send Request")
+###
+### 1. Registrar el nodo en MySQL con API/database/seed_first_node.sql
+### 2. Cambiar @mac por la MAC de tu NodeMCU y @viaje por el id que mostró el script
+### 3. dotnet run --project src/WebApiNCapas.Api
+### ===============================================================
+@baseUrl = http://localhost:5057
+@mac = AA:BB:CC:DD:EE:FF
+@viaje = 1
 
-GET {{WebApiNCapas.Api_HostAddress}}/weatherforecast/
-Accept: application/json
+### 1. Estado del nodo: debe mostrar el PIR, el LED, el buzzer y el viaje EN_CURSO
+GET {{baseUrl}}/api/nodos/{{mac}}
+
+### 2. Lectura del PIR: movimiento detectado (estadoLectura = ALERTA)
+POST {{baseUrl}}/api/lecturas
+Content-Type: application/json
+
+{ "mac": "{{mac}}", "tipoSensor": "MOVIMIENTO", "valor": 1 }
+
+### 3. Lectura del PIR: sin movimiento (estadoLectura = NORMAL)
+POST {{baseUrl}}/api/lecturas
+Content-Type: application/json
+
+{ "mac": "{{mac}}", "tipoSensor": "MOVIMIENTO", "valor": 0 }
+
+### 4. Evento: el nodo encendió el LED y el buzzer (crea 2 eventos y los marca ENCENDIDO)
+POST {{baseUrl}}/api/eventos
+Content-Type: application/json
+
+{
+  "mac": "{{mac}}",
+  "tipoEvento": "MOVIMIENTO_DETECTADO",
+  "accion": "ENCENDER",
+  "actuadores": ["LED", "BUZZER"],
+  "descripcion": "PIR detectó movimiento dentro de la caja"
+}
+
+### 5. Evento: el nodo apagó la alarma
+POST {{baseUrl}}/api/eventos
+Content-Type: application/json
+
+{ "mac": "{{mac}}", "tipoEvento": "ALARMA_APAGADA", "accion": "APAGAR", "actuadores": ["LED", "BUZZER"] }
+
+### 6. Evento sin actuadores: el nodo arrancó
+POST {{baseUrl}}/api/eventos
+Content-Type: application/json
+
+{ "mac": "{{mac}}", "tipoEvento": "NODO_INICIADO", "descripcion": "Nodo conectado a WiFi" }
+
+### 7. Lecturas del viaje (más recientes primero)
+GET {{baseUrl}}/api/viajes/{{viaje}}/lecturas?limite=20
+
+### 8. Eventos del viaje
+GET {{baseUrl}}/api/viajes/{{viaje}}/eventos?limite=20
+
+### 9. Una lectura y un evento por id
+GET {{baseUrl}}/api/lecturas/1
 
 ###
+GET {{baseUrl}}/api/eventos/1
+
+### --- Casos de error esperados ---
+
+### 10. PIR con valor inválido -> 400
+POST {{baseUrl}}/api/lecturas
+Content-Type: application/json
+
+{ "mac": "{{mac}}", "tipoSensor": "MOVIMIENTO", "valor": 7 }
+
+### 11. MAC no registrada -> 404
+POST {{baseUrl}}/api/lecturas
+Content-Type: application/json
+
+{ "mac": "11:22:33:44:55:66", "tipoSensor": "MOVIMIENTO", "valor": 1 }
+
+### 12. Sensor que el nodo aún no tiene (antes de agregar la fotorresistencia) -> 404
+POST {{baseUrl}}/api/lecturas
+Content-Type: application/json
+
+{ "mac": "{{mac}}", "tipoSensor": "LUZ", "valor": 700 }

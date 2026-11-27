@@ -1,0 +1,22 @@
+namespace WebApiNCapas.Business.Configuration;
+
+/// <summary>
+/// Reglas configurables desde la sección "ReglasNegocio" de appsettings.json.
+/// Si la sección no existe, se usan los valores por defecto de abajo.
+/// </summary>
+public class ReglasNegocioOptions
+{
+    public const string Seccion = "ReglasNegocio";
+
+    /// <summary>Lectura de luz (ADC) a partir de la cual se marca ALERTA (caja abierta).</summary>
+    public int UmbralLuzAlerta { get; set; } = 600;
+
+    /// <summary>Valor máximo válido de la fotorresistencia (pin A0 del NodeMCU: 0-1023).</summary>
+    public int RangoLuzMaximo { get; set; } = 1023;
+
+    /// <summary>Registros que devuelve un listado si no se indica límite.</summary>
+    public int LimiteListadoPorDefecto { get; set; } = 100;
+
+    /// <summary>Máximo de registros que se permite pedir en un listado.</summary>
+    public int LimiteListadoMaximo { get; set; } = 1000;
+}
