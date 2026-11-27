@@ -1,4 +1,4 @@
-using WebApiNCapas.Business;
+// using WebApiNCapas.Business;  // descomentar al registrar servicios
 using WebApiNCapas.Data;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -11,10 +11,11 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddSingleton<DbConnectionFactory>();
 
 // 2. Repositorios de Acceso a Datos (Capa Data)
-builder.Services.AddScoped<IProductoRepository, ProductoRepository>();
+//    Registrar aquí los repositorios de iot_cadena_frio, por ejemplo:
+//    builder.Services.AddScoped<ILecturaRepository, LecturaRepository>();
 
 // 3. Servicios con Reglas de Negocio (Capa Business)
-builder.Services.AddScoped<IProductoService, ProductoService>();
+//    builder.Services.AddScoped<ILecturaService, LecturaService>();
 
 // 4. Controladores y Documentación OpenAPI
 builder.Services.AddControllers();
