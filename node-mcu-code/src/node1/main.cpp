@@ -1,54 +1,28 @@
-// ===================================================================
-// Node1 - NodeMCU ESP8266
-//
-// Hardware
-//   PIR (HC-SR501) -> D5, and its wake-up circuit pulls RST on motion
-//   Fotorresistencia (LDR) -> A0
-//   LED RGB cátodo común -> rojo D8, verde D6, azul D7 (HIGH = encendido)
-//   D0 -> RST para despertar del deep sleep cada 60 s
-//
-// Ciclo (cada vez que el nodo arranca)
-//   1. Determina por qué despertó:
-//        - Encendido / reset manual  -> NODO_INICIADO (no se usa el PIR: tarda ~60 s en estabilizarse)
-//        - PIR en HIGH al arrancar   -> despertó por movimiento
-//        - PIR en LOW                -> despertar de rutina (temporizador de 60 s)
-//   2. Si fue por movimiento, enciende el LED rojo de inmediato (alarma local, 5 s)
-//   3. Se conecta a WiFi y envía a la API:
-//        - lectura MOVIMIENTO (0/1) y lectura LUZ (0-1023)
-//        - por movimiento: evento MOVIMIENTO_DETECTADO (ENCENDER LED)
-//          y, al apagar el LED, evento ALARMA_APAGADA (APAGAR LED)
-//   4. Duerme 60 s (deep sleep). Un movimiento lo despierta antes.
-//
-// Formato que espera la API (ver API/src/WebApiNCapas.Api/WebApiNCapas.Api.http)
-//   POST /api/lecturas  { "mac", "tipoSensor", "valor" }
-//   POST /api/eventos   { "mac", "tipoEvento", "accion", "actuadores", "descripcion", "motivo" }
-// ===================================================================
+
 
 #include <ESP8266WiFi.h>
 #include <ESP8266HTTPClient.h>
 #include <ArduinoJson.h>
 
-// --- Configuración ---
+
 const char* WIFI_SSID     = "Tec-IoT";
 const char* WIFI_PASSWORD = "spotless.magnetic.bridge";
 
-// IP y puerto de la máquina donde corre la API:
-//   laptop (dotnet run) -> puerto 5057    servidor de la universidad -> puerto 5000
-const char* API_BASE_URL  = "http://192.168.1.100:5000";
+const char* API_BASE_URL  = "http://10.14.255.113:5000";
 
 #define SLEEP_DURATION_US   (60ULL * 1000000ULL)   // despertar de rutina cada 60 s
 #define ALARMA_DURACION_MS  5000UL                 // LED encendido 5 s al detectar movimiento
 #define WIFI_TIMEOUT_MS     20000UL
 #define HTTP_TIMEOUT_MS     4000
 
-// --- Pines ---
+
 #define PIR_PIN       D5
 #define LDR_PIN       A0
 #define LED_ROJO_PIN  D8
 #define LED_VERDE_PIN D6
 #define LED_AZUL_PIN  D7
 
-// --- Estado de este ciclo ---
+
 enum TipoDespertar { ARRANQUE, MOVIMIENTO, RUTINA };
 
 TipoDespertar tipoDespertar = RUTINA;
@@ -56,9 +30,7 @@ bool alarmaActiva = false;
 unsigned long alarmaInicioMs = 0;
 String macNodo;
 
-// ===================================================================
-// LED RGB
-// ===================================================================
+
 
 void ledColor(bool rojo, bool verde, bool azul) {
   digitalWrite(LED_ROJO_PIN, rojo ? HIGH : LOW);
@@ -80,9 +52,7 @@ void atenderAlarma() {
   }
 }
 
-// ===================================================================
-// Envío a la API
-// ===================================================================
+
 
 // Envía el JSON por POST. Devuelve true si la API respondió 2xx.
 bool enviarJson(const char* ruta, JsonDocument& doc) {
@@ -142,9 +112,7 @@ bool enviarEvento(const char* tipoEvento, const char* accion, const char* actuad
   return enviarJson("/api/eventos", doc);
 }
 
-// ===================================================================
-// WiFi
-// ===================================================================
+
 
 bool conectarWifi() {
   WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
@@ -166,9 +134,7 @@ bool conectarWifi() {
   return true;
 }
 
-// ===================================================================
-// Ciclo principal (se ejecuta una vez por despertar)
-// ===================================================================
+
 
 void setup() {
   // 0. Pines: lo primero es leer el PIR, antes de que pase su tiempo en HIGH

@@ -46,6 +46,7 @@ public class LecturaServiceTests
     [InlineData(599, "NORMAL")]
     [InlineData(600, "ALERTA")]
     [InlineData(1023, "ALERTA")]
+    [InlineData(1024, "ALERTA")]
     public async Task Luz_EstadoSegunUmbral(decimal valor, string estadoEsperado)
     {
         var db = BaseDatosFalsa.EscenarioCompleto();
@@ -58,7 +59,7 @@ public class LecturaServiceTests
     }
 
     [Theory]
-    [InlineData(1024)]
+    [InlineData(1025)]
     [InlineData(-5)]
     public async Task Luz_FueraDeRango_EsValidacion(decimal valor)
     {

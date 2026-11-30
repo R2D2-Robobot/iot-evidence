@@ -11,8 +11,8 @@ public class ReglasNegocioOptions
     /// <summary>Lectura de luz (ADC) a partir de la cual se marca ALERTA (caja abierta).</summary>
     public int UmbralLuzAlerta { get; set; } = 600;
 
-    /// <summary>Valor máximo válido de la fotorresistencia (pin A0 del NodeMCU: 0-1023).</summary>
-    public int RangoLuzMaximo { get; set; } = 1023;
+    /// <summary>Valor máximo válido de la fotorresistencia (analogRead del ESP8266 en A0 devuelve 0-1024).</summary>
+    public int RangoLuzMaximo { get; set; } = 1024;
 
     /// <summary>Registros que devuelve un listado si no se indica límite.</summary>
     public int LimiteListadoPorDefecto { get; set; } = 100;

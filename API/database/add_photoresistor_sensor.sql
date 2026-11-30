@@ -30,7 +30,7 @@ SET @sensor_name     = 'Fotorresistencia';
 SET @sensor_model    = 'LDR GL5528';
 SET @sensor_type     = 'LUZ';
 SET @variable_name   = 'Luz';
-SET @variable_unit   = 'ADC';                 -- raw 0-1023 from pin A0; use '%' if converted
+SET @variable_unit   = 'ADC';                 -- raw 0-1024 from pin A0 (ESP8266 analogRead); use '%' if converted
 -- -------------------------------------------------------------------
 
 DELIMITER $$
