@@ -8,8 +8,11 @@
 ### tipoSensor y rango aceptado (Business/Reglas/ReglasSensores.cs):
 ###   MOVIMIENTO 0 o 1 (1 = ALERTA)     LUZ 0-1024 (>= 600 = ALERTA)
 ###   TEMPERATURA -40 a 80 °C (fuera de 2-8 = ALERTA)     HUMEDAD 0-100 %
-###   VOLTAJE 0-26 V     CORRIENTE -3200 a 3200 mA     ACELERACION -16 a 16 g     PESO >= 0
+###   CORRIENTE -5000 a 5000 mA (ACS712-05B)     ACELERACION -16 a 16 g     PESO >= 0     VOLTAJE 0-26 V
 ### Actuadores: LED, BUZZER, VENTILADOR
+### Eventos: NODO_INICIADO, MOVIMIENTO_DETECTADO, CAJA_ABIERTA, ALARMA_APAGADA,
+###          TEMPERATURA_ALTA, TEMPERATURA_BAJA, TEMPERATURA_NORMALIZADA, HUMEDAD_ALTA (N1),
+###          PESO_NORMAL, PESO_BAJO, ALARMA_PESO (N3)
 ### 3. dotnet run --project src/WebApiNCapas.Api
 ### ===============================================================
 @baseUrl = http://localhost:5057
@@ -61,23 +64,28 @@ Content-Type: application/json
 
 { "mac": "{{mac}}", "tipoSensor": "TEMPERATURA", "valor": 9.5 }
 
-### 6c. Evento del nodo N1: temperatura fuera de rango, encendió el ventilador
+### 6c. Evento del nodo N1: temperatura arriba de 8 C, encendió el ventilador
 POST {{baseUrl}}/api/eventos
 Content-Type: application/json
 
 {
   "mac": "{{mac}}",
-  "tipoEvento": "TEMPERATURA_FUERA_DE_RANGO",
+  "tipoEvento": "TEMPERATURA_ALTA",
   "accion": "ENCENDER",
   "actuadores": ["VENTILADOR"],
   "descripcion": "Temperatura de 9.5 °C"
 }
 
-### 6d. Evento del nodo N1: temperatura de vuelta en rango, apagó el ventilador
+### 6d. Evento del nodo N1: la temperatura bajó, apagó el ventilador
 POST {{baseUrl}}/api/eventos
 Content-Type: application/json
 
-{ "mac": "{{mac}}", "tipoEvento": "TEMPERATURA_EN_RANGO", "accion": "APAGAR", "actuadores": ["VENTILADOR"] }
+{ "mac": "{{mac}}", "tipoEvento": "TEMPERATURA_NORMALIZADA", "accion": "APAGAR", "actuadores": ["VENTILADOR"] }
+
+### 6e. Problema de temperatura de la caja (lo consulta N1 para decidir el ventilador)
+###     Combina la última lectura de cada sensor de temperatura del viaje (N1 y N2).
+###     datos.problema: ALTA, BAJA, NORMAL o SIN_DATOS
+GET {{baseUrl}}/api/nodos/{{mac}}/temperatura
 
 ### 7. Lecturas del viaje (más recientes primero)
 GET {{baseUrl}}/api/viajes/{{viaje}}/lecturas?limite=20

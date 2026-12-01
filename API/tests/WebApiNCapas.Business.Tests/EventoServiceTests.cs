@@ -74,16 +74,41 @@ public class EventoServiceTests
     }
 
     [Fact]
-    public async Task TemperaturaFueraDeRango_EnciendeElVentilador()
+    public async Task TemperaturaAlta_EnciendeElVentilador()
     {
         var db = BaseDatosFalsa.EscenarioCompleto();
         db.Actuadores.Add(new Actuador { IdActuador = 22, NombreActuador = "Ventilador", TipoActuador = "VENTILADOR", EstadoActual = "APAGADO", IdNodo = 1 });
 
-        var r = await Servicios.Eventos(db).RegistrarEventoAsync(Dto("TEMPERATURA_FUERA_DE_RANGO", "ENCENDER", "VENTILADOR"));
+        var r = await Servicios.Eventos(db).RegistrarEventoAsync(Dto("TEMPERATURA_ALTA", "ENCENDER", "VENTILADOR"));
 
         Assert.True(r.Exito, r.Mensaje);
         Assert.Equal(22, Assert.Single(db.Eventos).IdActuador);
         Assert.Equal("ENCENDIDO", db.Actuadores.Single(a => a.IdActuador == 22).EstadoActual);
+    }
+
+    /// <summary>Los eventos tal como los envía el firmware de N1 y de N3.</summary>
+    [Theory]
+    [InlineData("TEMPERATURA_ALTA", "ENCENDER", "VENTILADOR", "ENCENDIDO")]
+    [InlineData("TEMPERATURA_NORMALIZADA", "APAGAR", "VENTILADOR", "APAGADO")]
+    [InlineData("TEMPERATURA_BAJA", "ENCENDER", "LED", "ENCENDIDO")]
+    [InlineData("HUMEDAD_ALTA", null, null, null)]
+    [InlineData("PESO_NORMAL", null, null, null)]
+    [InlineData("PESO_BAJO", "ENCENDER", "LED", "ENCENDIDO")]
+    [InlineData("ALARMA_PESO", "ENCENDER", "LED", "ENCENDIDO")]
+    public async Task EventosDeLosNodos_SeRegistran(string tipo, string? accion, string? actuador, string? estadoEsperado)
+    {
+        var db = BaseDatosFalsa.EscenarioCompleto();
+        db.Actuadores.Add(new Actuador { IdActuador = 22, NombreActuador = "Ventilador", TipoActuador = "VENTILADOR", EstadoActual = "ENCENDIDO", IdNodo = 1 });
+        var actuadores = actuador is null ? Array.Empty<string>() : new[] { actuador };
+
+        var r = await Servicios.Eventos(db).RegistrarEventoAsync(Dto(tipo, accion, actuadores));
+
+        Assert.True(r.Exito, r.Mensaje);
+        Assert.Equal(tipo, Assert.Single(db.Eventos).TipoEvento);
+        if (actuador is not null)
+        {
+            Assert.Equal(estadoEsperado, db.Actuadores.First(a => a.TipoActuador == actuador).EstadoActual);
+        }
     }
 
     [Fact]

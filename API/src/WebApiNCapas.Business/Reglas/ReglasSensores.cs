@@ -44,9 +44,11 @@ public static class ReglasSensores
             [T.Temperatura] = new(-40, 80, v => v < o.TemperaturaMinima || v > o.TemperaturaMaxima),
             // DHT11, en %
             [T.Humedad]     = new(0, 100, SinAlerta),
-            // INA219: voltaje del bus en V (0-26) y corriente en mA (±3200 con shunt de 0.1 Ω)
+            // Voltaje en V (0-26, rango de un INA219); hoy ningún nodo lo envía
             [T.Voltaje]     = new(0, 26, SinAlerta),
-            [T.Corriente]   = new(-3200, 3200, SinAlerta),
+            // ACS712-05B (N1, en A0), en mA: mide ±5 A. Un valor fuera de rango indica
+            // una falla del sensor (por ejemplo A0 en 0 daría unos -13500 mA).
+            [T.Corriente]   = new(-5000, 5000, SinAlerta),
             // HW-013, en g
             [T.Aceleracion] = new(-16, 16, SinAlerta),
             // Sensor de peso: valor crudo, no negativo (modelo por confirmar)

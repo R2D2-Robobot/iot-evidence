@@ -1,7 +1,7 @@
 -- ===================================================================
 -- 01_N1.sql  -  Cadena Frio IoT
 -- Nodo N1: punto A de la caja.
---   Sensores  : DHT11 -> TEMPERATURA, HUMEDAD;  INA219 -> VOLTAJE, CORRIENTE
+--   Sensores  : DHT11 -> TEMPERATURA, HUMEDAD;  ACS712-05B (en A0) -> CORRIENTE
 --   Actuadores: Ventilador -> VENTILADOR,  LED RGB -> LED
 --   El ventilador se controla con latch + MOSFET; en la base solo es un actuador.
 --
@@ -12,7 +12,7 @@
 USE iot_cadena_frio;
 
 -- 1. MAC del nodo (mayusculas con ':' , como la imprime WiFi.macAddress())
-SET @mac = UPPER(TRIM('PENDIENTE'));   -- PENDIENTE: poner la MAC real de N1
+SET @mac = UPPER(TRIM('48:3F:DA:0C:E0:B2'));   -- MAC del NodeMCU N1 (etiqueta de la placa)
 
 -- 2. Caja del viaje en curso.
 --    Se reinicia antes porque SELECT ... INTO no cambia la variable si no hay filas.
@@ -28,7 +28,6 @@ WHERE direccion_mac = @mac;
 
 -- Frenos: si la MAC ya existe o no tiene formato AA:BB:CC:DD:EE:FF, la
 -- subconsulta devuelve 2 filas, MySQL lanza el error 1242 y Workbench se detiene.
--- (Con 'PENDIENTE' el script se detiene aqui a proposito.)
 SET @freno = (SELECT 1 FROM nodo WHERE direccion_mac = @mac UNION ALL SELECT 1);
 SET @freno = (SELECT 1 FROM DUAL WHERE NOT (@mac REGEXP '^([0-9A-F]{2}:){5}[0-9A-F]{2}$')
               UNION ALL SELECT 1);
@@ -50,12 +49,8 @@ VALUES ('DHT11 humedad', 'DHT11', 'HUMEDAD', 'ACTIVO', @nodo);
 SET @s_humedad = LAST_INSERT_ID();      -- id del DHT11 (humedad)
 
 INSERT INTO sensor (nombre_sensor, modelo_sensor, tipo_sensor, estado_sensor, id_nodo)
-VALUES ('INA219 voltaje', 'INA219', 'VOLTAJE', 'ACTIVO', @nodo);
-SET @s_voltaje = LAST_INSERT_ID();      -- id del INA219 (voltaje)
-
-INSERT INTO sensor (nombre_sensor, modelo_sensor, tipo_sensor, estado_sensor, id_nodo)
-VALUES ('INA219 corriente', 'INA219', 'CORRIENTE', 'ACTIVO', @nodo);
-SET @s_corriente = LAST_INSERT_ID();    -- id del INA219 (corriente)
+VALUES ('ACS712 corriente', 'ACS712-05B', 'CORRIENTE', 'ACTIVO', @nodo);
+SET @s_corriente = LAST_INSERT_ID();    -- id del ACS712 (corriente)
 
 -- 6. Actuadores
 INSERT INTO actuador (nombre_actuador, tipo_actuador, modelo_act, estado_actual, id_nodo)
@@ -71,20 +66,17 @@ INSERT INTO variable (nombre_variable, unidad_medida) VALUES ('Temperatura N1', 
 SET @v_temperatura = LAST_INSERT_ID();  -- id de Temperatura N1
 INSERT INTO variable (nombre_variable, unidad_medida) VALUES ('Humedad N1', '%');
 SET @v_humedad = LAST_INSERT_ID();      -- id de Humedad N1
-INSERT INTO variable (nombre_variable, unidad_medida) VALUES ('Voltaje N1', 'V');
-SET @v_voltaje = LAST_INSERT_ID();      -- id de Voltaje N1
 INSERT INTO variable (nombre_variable, unidad_medida) VALUES ('Corriente N1', 'mA');
 SET @v_corriente = LAST_INSERT_ID();    -- id de Corriente N1
 
 -- 8. Mide: una fila por sensor (la API exige exactamente una)
 INSERT INTO mide (id_sensor, id_variable) VALUES (@s_temperatura, @v_temperatura);
 INSERT INTO mide (id_sensor, id_variable) VALUES (@s_humedad,     @v_humedad);
-INSERT INTO mide (id_sensor, id_variable) VALUES (@s_voltaje,     @v_voltaje);
 INSERT INTO mide (id_sensor, id_variable) VALUES (@s_corriente,   @v_corriente);
 
 COMMIT;
 
--- 9. Verificacion: debe devolver 4 filas (temperatura, humedad, voltaje y corriente).
+-- 9. Verificacion: debe devolver 3 filas (temperatura, humedad y corriente).
 SELECT n.id_nodo, n.nombre_nodo, n.direccion_mac,
        s.id_sensor, s.nombre_sensor, s.tipo_sensor,
        va.nombre_variable, va.unidad_medida,

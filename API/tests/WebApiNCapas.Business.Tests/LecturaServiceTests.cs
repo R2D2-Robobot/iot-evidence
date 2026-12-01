@@ -77,6 +77,7 @@ public class LecturaServiceTests
     [InlineData("HUMEDAD", 65.5, "NORMAL")]
     [InlineData("VOLTAJE", 4.98, "NORMAL")]
     [InlineData("CORRIENTE", -120, "NORMAL")]
+    [InlineData("CORRIENTE", 4324, "NORMAL")]
     [InlineData("ACELERACION", 1.2, "NORMAL")]
     [InlineData("PESO", 512, "NORMAL")]
     public async Task SensoresNuevos_GuardanLecturaConEstadoCorrecto(string tipo, decimal valor, string estadoEsperado)
@@ -96,7 +97,8 @@ public class LecturaServiceTests
     [InlineData("TEMPERATURA", 81)]
     [InlineData("HUMEDAD", 101)]
     [InlineData("VOLTAJE", -1)]
-    [InlineData("CORRIENTE", 3201)]
+    [InlineData("CORRIENTE", 5001)]
+    [InlineData("CORRIENTE", -13513.5)]
     [InlineData("ACELERACION", -17)]
     [InlineData("PESO", -1)]
     public async Task SensoresNuevos_FueraDeRango_EsValidacion(string tipo, decimal valor)

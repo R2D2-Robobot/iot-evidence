@@ -1,7 +1,7 @@
 -- ===================================================================
 -- 03_N3.sql  -  Cadena Frio IoT
 -- Nodo N3: pared de la caja.
---   Sensores  : sensor de peso -> PESO  (modelo y unidad PENDIENTES de confirmar)
+--   Sensores  : HX711 + celda de carga -> PESO, en gramos (firmware: src/n3, factor 110.7)
 --   Actuadores: Alarma -> BUZZER, LED RGB -> LED
 --
 -- Requiere haber corrido 00_base.sql (viaje EN_CURSO).
@@ -11,7 +11,7 @@
 USE iot_cadena_frio;
 
 -- 1. MAC del nodo (mayusculas con ':' , como la imprime WiFi.macAddress())
-SET @mac = UPPER(TRIM('PENDIENTE'));   -- PENDIENTE: poner la MAC real de N3
+SET @mac = UPPER(TRIM('C4:5B:BE:72:F9:27'));   -- MAC del NodeMCU N3 (etiqueta de la placa)
 
 -- 2. Caja del viaje en curso.
 --    Se reinicia antes porque SELECT ... INTO no cambia la variable si no hay filas.
@@ -27,7 +27,6 @@ WHERE direccion_mac = @mac;
 
 -- Frenos: si la MAC ya existe o no tiene formato AA:BB:CC:DD:EE:FF, la
 -- subconsulta devuelve 2 filas, MySQL lanza el error 1242 y Workbench se detiene.
--- (Con 'PENDIENTE' el script se detiene aqui a proposito.)
 SET @freno = (SELECT 1 FROM nodo WHERE direccion_mac = @mac UNION ALL SELECT 1);
 SET @freno = (SELECT 1 FROM DUAL WHERE NOT (@mac REGEXP '^([0-9A-F]{2}:){5}[0-9A-F]{2}$')
               UNION ALL SELECT 1);
@@ -41,8 +40,8 @@ SET @nodo = LAST_INSERT_ID();              -- id del nodo N3
 
 -- 5. Sensores (uno por tipo_sensor; la API busca el sensor por tipo_sensor)
 INSERT INTO sensor (nombre_sensor, modelo_sensor, tipo_sensor, estado_sensor, id_nodo)
-VALUES ('Sensor de peso', 'por confirmar', 'PESO', 'ACTIVO', @nodo);  -- PENDIENTE: modelo
-SET @s_peso = LAST_INSERT_ID();         -- id del sensor de peso
+VALUES ('HX711 peso', 'HX711 + celda de carga', 'PESO', 'ACTIVO', @nodo);  -- PENDIENTE: capacidad de la celda
+SET @s_peso = LAST_INSERT_ID();         -- id del HX711 (peso)
 
 -- 6. Actuadores
 INSERT INTO actuador (nombre_actuador, tipo_actuador, modelo_act, estado_actual, id_nodo)
@@ -54,7 +53,7 @@ VALUES ('LED', 'LED', 'LED RGB', 'APAGADO', @nodo);
 SET @a_led = LAST_INSERT_ID();             -- id del LED RGB
 
 -- 7. Variables (una por magnitud, con el nombre del nodo)
-INSERT INTO variable (nombre_variable, unidad_medida) VALUES ('Peso N3', 'ADC');  -- PENDIENTE: unidad
+INSERT INTO variable (nombre_variable, unidad_medida) VALUES ('Peso N3', 'g');
 SET @v_peso = LAST_INSERT_ID();         -- id de Peso N3
 
 -- 8. Mide: una fila por sensor (la API exige exactamente una)
@@ -62,7 +61,7 @@ INSERT INTO mide (id_sensor, id_variable) VALUES (@s_peso, @v_peso);
 
 COMMIT;
 
--- 9. Verificacion: debe devolver 1 fila (Sensor de peso - Peso N3).
+-- 9. Verificacion: debe devolver 1 fila (HX711 peso - Peso N3).
 SELECT n.id_nodo, n.nombre_nodo, n.direccion_mac,
        s.id_sensor, s.nombre_sensor, s.tipo_sensor,
        va.nombre_variable, va.unidad_medida,
@@ -81,14 +80,12 @@ JOIN nodo n ON n.id_nodo = a.id_nodo
 WHERE n.direccion_mac = @mac;
 
 -- -------------------------------------------------------------------
--- PENDIENTE: cuando se confirme el modelo del sensor de peso y su unidad
--- (por ejemplo HX711 + celda de carga, en g), corregir con:
+-- PENDIENTE: cuando se confirme la capacidad de la celda de carga (1 kg, 5 kg...),
+-- agregarla al modelo con:
 -- -------------------------------------------------------------------
--- UPDATE sensor   SET modelo_sensor = 'MODELO REAL', nombre_sensor = 'MODELO REAL peso'
+-- UPDATE sensor SET modelo_sensor = 'HX711 + celda de carga 5 kg'
 -- WHERE tipo_sensor = 'PESO'
 --   AND id_nodo = (SELECT id_nodo FROM nodo WHERE nombre_nodo = 'N3');
--- UPDATE variable SET unidad_medida = 'g'
--- WHERE nombre_variable = 'Peso N3';
 
 -- -------------------------------------------------------------------
 -- LIMPIEZA (comentada). Antes del COMMIT basta con:  ROLLBACK;

@@ -1,5 +1,6 @@
 using WebApiNCapas.Data.Errors;
 using WebApiNCapas.Entities;
+using WebApiNCapas.Entities.Dtos;
 
 namespace WebApiNCapas.Business.Tests.Fakes;
 
@@ -18,6 +19,12 @@ public class BaseDatosFalsa
     public List<Viaje> Viajes { get; } = new();
     public List<Lectura> Lecturas { get; } = new();
     public List<Evento> Eventos { get; } = new();
+
+    /// <summary>Lo que devuelve la rutina sp_temperature_status_by_trip simulada.</summary>
+    public EstadoTemperaturaDto EstadoTemperatura { get; set; } = new() { Problema = "NORMAL" };
+
+    /// <summary>Parámetros con los que se llamó la rutina de temperatura (null si no se llamó).</summary>
+    public (int IdViaje, decimal Minimo, decimal Maximo, int VigenciaMinutos)? ConsultaTemperatura { get; set; }
 
     /// <summary>true = simula que MySQL no responde (cada repositorio lanza BaseDatosNoDisponible).</summary>
     public bool Caida { get; set; }

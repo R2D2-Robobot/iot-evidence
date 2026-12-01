@@ -1,5 +1,6 @@
 using WebApiNCapas.Data.Mappers;
 using WebApiNCapas.Entities;
+using WebApiNCapas.Entities.Dtos;
 
 namespace WebApiNCapas.Data.Repositories;
 
@@ -40,4 +41,16 @@ public class LecturaRepository : ILecturaRepository
         await _db.ListarAsync("sp_reading_list_by_trip", LecturaMapper.MapearDesdeReader,
             Parametro.Entero("@p_trip_id", idViaje),
             Parametro.Entero("@p_limit", limite));
+
+    /// <summary>
+    /// sp_temperature_status_by_trip: problema de temperatura (ALTA, BAJA, NORMAL, SIN_DATOS)
+    /// con la última lectura de cada sensor de temperatura del viaje. Siempre devuelve una fila.
+    /// </summary>
+    public async Task<EstadoTemperaturaDto> ObtenerEstadoTemperaturaAsync(int idViaje, decimal minimoPorDefecto,
+        decimal maximoPorDefecto, int vigenciaMinutos) =>
+        (await _db.ObtenerAsync("sp_temperature_status_by_trip", EstadoTemperaturaMapper.MapearDesdeReader,
+            Parametro.Entero("@p_trip_id", idViaje),
+            Parametro.Decimal("@p_default_min", minimoPorDefecto),
+            Parametro.Decimal("@p_default_max", maximoPorDefecto),
+            Parametro.Entero("@p_max_age_minutes", vigenciaMinutos)))!;
 }

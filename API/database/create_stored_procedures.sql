@@ -37,6 +37,8 @@
 --    11. sp_event_insert
 --    12. sp_event_get_by_id
 --    13. sp_event_list_by_trip
+--   TEMPERATURE
+--    14. sp_temperature_status_by_trip
 -- ===================================================================
 
 USE iot_cadena_frio;
@@ -299,6 +301,81 @@ BEGIN
     LIMIT v_limit;
 END $$
 
+
+-- ===================================================================
+-- TEMPERATURE
+-- ===================================================================
+
+-- 14. Temperature problem of the box of a trip, combining ALL its
+--     temperature sensors (for example N1 and N2).
+--     * Takes the latest reading of each ACTIVE TEMPERATURA sensor in the
+--       trip, ignoring readings older than p_max_age_minutes.
+--     * The allowed range comes from the vaccines of the trip (lote ->
+--       vacuna). With several vaccines it uses the strictest range
+--       (highest temp_min, lowest temp_max). If the trip has no vaccine
+--       range, it uses p_default_min / p_default_max.
+--     * problema: ALTA      some sensor is above the maximum
+--                 BAJA      some sensor is below the minimum
+--                 NORMAL    every sensor is inside the range
+--                 SIN_DATOS no recent readings
+--       ALTA wins over BAJA: it is the one the fan can fix.
+--     Always returns exactly one row.
+DROP PROCEDURE IF EXISTS sp_temperature_status_by_trip $$
+CREATE PROCEDURE sp_temperature_status_by_trip(
+    IN p_trip_id          INT,
+    IN p_default_min      DECIMAL(5,2),
+    IN p_default_max      DECIMAL(5,2),
+    IN p_max_age_minutes  INT
+)
+BEGIN
+    DECLARE v_vaccine_min DECIMAL(5,2) DEFAULT NULL;
+    DECLARE v_vaccine_max DECIMAL(5,2) DEFAULT NULL;
+    DECLARE v_min         DECIMAL(5,2);
+    DECLARE v_max         DECIMAL(5,2);
+
+    -- Strictest vaccine range of the trip (NULL if it has no lots)
+    SELECT MAX(va.temp_min), MIN(va.temp_max)
+    INTO v_vaccine_min, v_vaccine_max
+    FROM lote l
+    INNER JOIN vacuna va ON va.id_vacuna = l.id_vacuna
+    WHERE l.id_viaje = p_trip_id;
+
+    SET v_min = COALESCE(v_vaccine_min, p_default_min);
+    SET v_max = COALESCE(v_vaccine_max, p_default_max);
+
+    WITH latest AS (
+        SELECT l.valor, l.fecha_hora, n.nombre_nodo,
+               ROW_NUMBER() OVER (PARTITION BY l.id_sensor
+                                  ORDER BY l.fecha_hora DESC, l.id_lectura DESC) AS rn
+        FROM lectura l
+        INNER JOIN sensor s ON s.id_sensor = l.id_sensor
+        INNER JOIN nodo   n ON n.id_nodo   = s.id_nodo
+        WHERE l.id_viaje = p_trip_id
+          AND s.tipo_sensor = 'TEMPERATURA'
+          AND s.estado_sensor = 'ACTIVO'
+          AND l.fecha_hora >= NOW() - INTERVAL p_max_age_minutes MINUTE
+    )
+    SELECT
+        CASE
+            WHEN COUNT(*) = 0     THEN 'SIN_DATOS'
+            WHEN MAX(valor) > v_max THEN 'ALTA'
+            WHEN MIN(valor) < v_min THEN 'BAJA'
+            ELSE 'NORMAL'
+        END                                   AS problema,
+        MAX(valor)                            AS temperatura_maxima,
+        MIN(valor)                            AS temperatura_minima,
+        ROUND(AVG(valor), 2)                  AS temperatura_promedio,
+        COUNT(*)                              AS sensores_con_datos,
+        GROUP_CONCAT(CONCAT(nombre_nodo, '=', valor)
+                     ORDER BY nombre_nodo SEPARATOR ', ') AS detalle,
+        MIN(fecha_hora)                       AS lectura_mas_antigua,
+        v_min                                 AS rango_minimo,
+        v_max                                 AS rango_maximo,
+        IF(v_vaccine_min IS NULL AND v_vaccine_max IS NULL, 'CONFIGURACION', 'VACUNA') AS origen_rango,
+        p_trip_id                             AS id_viaje
+    FROM latest
+    WHERE rn = 1;
+END $$
 
 DELIMITER ;
 

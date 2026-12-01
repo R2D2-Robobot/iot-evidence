@@ -20,6 +20,12 @@ public class ReglasNegocioOptions
     /// <summary>Temperatura máxima (°C) de la cadena de frío; por encima la lectura es ALERTA.</summary>
     public decimal TemperaturaMaxima { get; set; } = 8;
 
+    /// <summary>
+    /// Minutos que una lectura de temperatura cuenta para el problema de temperatura de la caja.
+    /// Los nodos despiertan cada 60 s, así que 5 minutos tolera algunos ciclos perdidos.
+    /// </summary>
+    public int TemperaturaVigenciaMinutos { get; set; } = 5;
+
     /// <summary>Registros que devuelve un listado si no se indica límite.</summary>
     public int LimiteListadoPorDefecto { get; set; } = 100;
 

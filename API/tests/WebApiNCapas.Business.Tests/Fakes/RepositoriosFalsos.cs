@@ -1,5 +1,6 @@
 using WebApiNCapas.Data.Repositories;
 using WebApiNCapas.Entities;
+using WebApiNCapas.Entities.Dtos;
 
 namespace WebApiNCapas.Business.Tests.Fakes;
 
@@ -85,6 +86,15 @@ public class LecturaRepositoryFalso(BaseDatosFalsa db) : ILecturaRepository
     {
         db.VerificarDisponible();
         return Task.FromResult<IEnumerable<Lectura>>(db.Lecturas.Where(l => l.IdViaje == idViaje).Take(limite ?? int.MaxValue).ToList());
+    }
+
+    /// <summary>Devuelve db.EstadoTemperatura y guarda los parámetros recibidos (la lógica real está en la rutina SQL).</summary>
+    public Task<EstadoTemperaturaDto> ObtenerEstadoTemperaturaAsync(int idViaje, decimal minimoPorDefecto,
+        decimal maximoPorDefecto, int vigenciaMinutos)
+    {
+        db.VerificarDisponible();
+        db.ConsultaTemperatura = (idViaje, minimoPorDefecto, maximoPorDefecto, vigenciaMinutos);
+        return Task.FromResult(db.EstadoTemperatura);
     }
 }
 

@@ -21,5 +21,5 @@ public static class Servicios
         new(Resolver(db), new EventoRepositoryFalso(db), new ActuadorRepositoryFalso(db), Reglas(), NullLogger<EventoService>.Instance);
 
     public static NodoService Nodos(BaseDatosFalsa db) =>
-        new(Resolver(db), NullLogger<NodoService>.Instance);
+        new(Resolver(db), new LecturaRepositoryFalso(db), Reglas(), NullLogger<NodoService>.Instance);
 }

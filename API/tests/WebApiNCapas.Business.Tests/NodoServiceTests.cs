@@ -40,6 +40,50 @@ public class NodoServiceTests
         Assert.Equal(TipoError.NoEncontrado, r.Error);
     }
 
+    [Fact]
+    public async Task Temperatura_LlamaLaRutinaConElViajeYLasReglas()
+    {
+        var db = BaseDatosFalsa.EscenarioCompleto();
+        db.EstadoTemperatura = new() { Problema = "ALTA", TemperaturaMaxima = 9.1m, SensoresConDatos = 2, IdViaje = 5 };
+
+        var r = await Servicios.Nodos(db).ObtenerEstadoTemperaturaAsync("aa-bb-cc-dd-ee-ff");
+
+        Assert.True(r.Exito, r.Mensaje);
+        Assert.Equal("ALTA", r.Datos!.Problema);
+        Assert.Equal((5, 2m, 8m, 5), db.ConsultaTemperatura);   // viaje EN_CURSO y valores por defecto de appsettings
+    }
+
+    [Fact]
+    public async Task Temperatura_SinViajeEnCurso_EsConflictoYNoConsulta()
+    {
+        var db = BaseDatosFalsa.EscenarioCompleto();
+        db.Viajes.Clear();
+
+        var r = await Servicios.Nodos(db).ObtenerEstadoTemperaturaAsync(BaseDatosFalsa.Mac);
+
+        Assert.Equal(TipoError.Conflicto, r.Error);
+        Assert.Null(db.ConsultaTemperatura);
+    }
+
+    [Fact]
+    public async Task Temperatura_MacNoRegistrada_EsNoEncontrado()
+    {
+        var r = await Servicios.Nodos(BaseDatosFalsa.EscenarioCompleto()).ObtenerEstadoTemperaturaAsync("11:22:33:44:55:66");
+
+        Assert.Equal(TipoError.NoEncontrado, r.Error);
+    }
+
+    [Fact]
+    public async Task Temperatura_BaseDeDatosCaida_EsNoDisponible()
+    {
+        var db = BaseDatosFalsa.EscenarioCompleto();
+        db.Caida = true;
+
+        var r = await Servicios.Nodos(db).ObtenerEstadoTemperaturaAsync(BaseDatosFalsa.Mac);
+
+        Assert.Equal(TipoError.NoDisponible, r.Error);
+    }
+
     [Theory]
     [InlineData("AA:BB:CC:DD:EE:FF", "AA:BB:CC:DD:EE:FF")]
     [InlineData("aa-bb-cc-dd-ee-ff", "AA:BB:CC:DD:EE:FF")]

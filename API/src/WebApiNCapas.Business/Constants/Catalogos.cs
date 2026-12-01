@@ -19,8 +19,8 @@ public static class Catalogos
         public const string Luz = "LUZ";                   // Fotorresistencia (LDR)
         public const string Temperatura = "TEMPERATURA";   // DHT11
         public const string Humedad = "HUMEDAD";           // DHT11
-        public const string Voltaje = "VOLTAJE";           // INA219
-        public const string Corriente = "CORRIENTE";       // INA219
+        public const string Voltaje = "VOLTAJE";           // Reservado (por ejemplo INA219); ningún nodo lo usa hoy
+        public const string Corriente = "CORRIENTE";       // ACS712-05B (N1)
         public const string Aceleracion = "ACELERACION";   // HW-013
         public const string Peso = "PESO";                 // Sensor de peso
     }
@@ -42,13 +42,19 @@ public static class Catalogos
         public const string MovimientoDetectado = "MOVIMIENTO_DETECTADO";
         public const string CajaAbierta = "CAJA_ABIERTA";
         public const string AlarmaApagada = "ALARMA_APAGADA";
-        public const string TemperaturaFueraDeRango = "TEMPERATURA_FUERA_DE_RANGO";   // p. ej. encender el ventilador
-        public const string TemperaturaEnRango = "TEMPERATURA_EN_RANGO";               // p. ej. apagar el ventilador
+        public const string TemperaturaAlta = "TEMPERATURA_ALTA";                 // N1: enciende el ventilador
+        public const string TemperaturaBaja = "TEMPERATURA_BAJA";                 // N1: enciende el LED
+        public const string TemperaturaNormalizada = "TEMPERATURA_NORMALIZADA";   // N1: apaga el ventilador
+        public const string HumedadAlta = "HUMEDAD_ALTA";                         // N1: sin actuador
+        public const string PesoNormal = "PESO_NORMAL";                           // N3: la caja tiene su carga completa
+        public const string PesoBajo = "PESO_BAJO";                               // N3: posible retiro de medicamentos
+        public const string AlarmaPeso = "ALARMA_PESO";                           // N3: peso por debajo del límite crítico
 
         public static readonly HashSet<string> Todos = new(Comparador)
         {
             NodoIniciado, MovimientoDetectado, CajaAbierta, AlarmaApagada,
-            TemperaturaFueraDeRango, TemperaturaEnRango
+            TemperaturaAlta, TemperaturaBaja, TemperaturaNormalizada, HumedadAlta,
+            PesoNormal, PesoBajo, AlarmaPeso
         };
     }
 
