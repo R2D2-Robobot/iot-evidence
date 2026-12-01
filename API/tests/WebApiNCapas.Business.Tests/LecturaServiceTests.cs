@@ -93,6 +93,27 @@ public class LecturaServiceTests
         Assert.Equal(130, r.Datos.IdVariable);
     }
 
+    /// <summary>Límites del peso (N3): >= 75 g NORMAL, 10 a 75 g ADVERTENCIA, menos de 10 g CRITICO.</summary>
+    [Theory]
+    [InlineData(120, "NORMAL")]
+    [InlineData(75, "NORMAL")]
+    [InlineData(74.99, "ADVERTENCIA")]
+    [InlineData(40, "ADVERTENCIA")]
+    [InlineData(10, "ADVERTENCIA")]
+    [InlineData(9.99, "CRITICO")]
+    [InlineData(0, "CRITICO")]
+    public async Task Peso_EstadoSegunLimites(decimal valor, string estadoEsperado)
+    {
+        var db = BaseDatosFalsa.EscenarioCompleto();
+        db.AgregarSensor(30, "PESO");
+
+        var r = await Servicios.Lecturas(db).RegistrarLecturaAsync(Dto("PESO", valor));
+
+        Assert.True(r.Exito, r.Mensaje);
+        Assert.Equal(estadoEsperado, r.Datos!.EstadoLectura);
+        Assert.Equal(estadoEsperado, Assert.Single(db.Lecturas).EstadoLectura);
+    }
+
     [Theory]
     [InlineData("TEMPERATURA", 81)]
     [InlineData("HUMEDAD", 101)]

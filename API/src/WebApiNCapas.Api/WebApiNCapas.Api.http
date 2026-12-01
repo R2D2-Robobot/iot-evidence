@@ -8,7 +8,8 @@
 ### tipoSensor y rango aceptado (Business/Reglas/ReglasSensores.cs):
 ###   MOVIMIENTO 0 o 1 (1 = ALERTA)     LUZ 0-1024 (>= 600 = ALERTA)
 ###   TEMPERATURA -40 a 80 °C (fuera de 2-8 = ALERTA)     HUMEDAD 0-100 %
-###   CORRIENTE -5000 a 5000 mA (ACS712-05B)     ACELERACION -16 a 16 g     PESO >= 0     VOLTAJE 0-26 V
+###   CORRIENTE -5000 a 5000 mA (ACS712-05B)     ACELERACION -16 a 16 g     VOLTAJE 0-26 V
+###   PESO >= 0 g (>= 75 NORMAL, 10-75 ADVERTENCIA, < 10 CRITICO)
 ### Actuadores: LED, BUZZER, VENTILADOR
 ### Eventos: NODO_INICIADO, MOVIMIENTO_DETECTADO, CAJA_ABIERTA, ALARMA_APAGADA,
 ###          TEMPERATURA_ALTA, TEMPERATURA_BAJA, TEMPERATURA_NORMALIZADA, HUMEDAD_ALTA (N1),
@@ -86,6 +87,13 @@ Content-Type: application/json
 ###     Combina la última lectura de cada sensor de temperatura del viaje (N1 y N2).
 ###     datos.problema: ALTA, BAJA, NORMAL o SIN_DATOS
 GET {{baseUrl}}/api/nodos/{{mac}}/temperatura
+
+### 6f. Lectura del HX711 (nodo N3): 40 g -> estadoLectura = ADVERTENCIA
+###     (>= 75 g NORMAL, menos de 10 g CRITICO; requiere database/alter_lectura_estado_peso.sql)
+POST {{baseUrl}}/api/lecturas
+Content-Type: application/json
+
+{ "mac": "{{mac}}", "tipoSensor": "PESO", "valor": 40 }
 
 ### 7. Lecturas del viaje (más recientes primero)
 GET {{baseUrl}}/api/viajes/{{viaje}}/lecturas?limite=20

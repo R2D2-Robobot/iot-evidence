@@ -106,17 +106,17 @@ public class LecturaService : ILecturaService
             var lectura = new Lectura
             {
                 Valor = valor,
-                EstadoLectura = regla.EsAlerta(valor) ? Catalogos.EstadosLectura.Alerta : Catalogos.EstadosLectura.Normal,
+                EstadoLectura = regla.Estado(valor),
                 IdSensor = sensor.IdSensor,
                 IdVariable = variables[0],
                 IdViaje = ctx.ViajeActivo!.IdViaje
             };
             lectura.IdLectura = await _lecturaRepository.InsertarAsync(lectura);
 
-            if (lectura.EstadoLectura == Catalogos.EstadosLectura.Alerta)
+            if (lectura.EstadoLectura != Catalogos.EstadosLectura.Normal)
             {
-                _logger.LogInformation("Lectura en ALERTA: sensor {TipoSensor} = {Valor}, viaje {IdViaje}",
-                    dto.TipoSensor.ToUpperInvariant(), valor, lectura.IdViaje);
+                _logger.LogInformation("Lectura en {Estado}: sensor {TipoSensor} = {Valor}, viaje {IdViaje}",
+                    lectura.EstadoLectura, dto.TipoSensor.ToUpperInvariant(), valor, lectura.IdViaje);
             }
 
             // 10. Respuesta

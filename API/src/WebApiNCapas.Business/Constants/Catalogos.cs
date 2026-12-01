@@ -79,11 +79,16 @@ public static class Catalogos
         public const string Falla = "FALLA";
     }
 
-    /// <summary>Valores de lectura.estado_lectura (CHECK chk_lectura_estado).</summary>
+    /// <summary>
+    /// Valores de lectura.estado_lectura (CHECK chk_lectura_estado).
+    /// La mayoría de los sensores usa NORMAL / ALERTA; el PESO usa NORMAL / ADVERTENCIA / CRITICO.
+    /// </summary>
     public static class EstadosLectura
     {
         public const string Normal = "NORMAL";
         public const string Alerta = "ALERTA";
+        public const string Advertencia = "ADVERTENCIA";   // PESO: entre el límite crítico y el normal
+        public const string Critico = "CRITICO";           // PESO: por debajo del límite crítico
         public const string Error = "ERROR";
     }
 

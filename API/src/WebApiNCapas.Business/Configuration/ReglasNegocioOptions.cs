@@ -26,6 +26,15 @@ public class ReglasNegocioOptions
     /// </summary>
     public int TemperaturaVigenciaMinutos { get; set; } = 5;
 
+    /// <summary>Peso (g) a partir del cual la lectura es NORMAL: la caja tiene su carga completa.</summary>
+    public decimal PesoNormalMinimo { get; set; } = 75;
+
+    /// <summary>
+    /// Peso (g) a partir del cual la lectura es ADVERTENCIA (hasta PesoNormalMinimo, sin incluirlo).
+    /// Por debajo de este valor la lectura es CRITICO.
+    /// </summary>
+    public decimal PesoAdvertenciaMinimo { get; set; } = 10;
+
     /// <summary>Registros que devuelve un listado si no se indica límite.</summary>
     public int LimiteListadoPorDefecto { get; set; } = 100;
 
