@@ -1,5 +1,6 @@
 using WebApiNCapas.Business.Common;
 using WebApiNCapas.Business.Tests.Fakes;
+using WebApiNCapas.Entities;
 using WebApiNCapas.Entities.Dtos;
 
 namespace WebApiNCapas.Business.Tests;
@@ -70,6 +71,30 @@ public class EventoServiceTests
         Assert.Equal(TipoError.NoEncontrado, r.Error);
         Assert.Empty(db.Eventos);
         Assert.Equal("APAGADO", db.Actuadores.Single().EstadoActual);
+    }
+
+    [Fact]
+    public async Task TemperaturaFueraDeRango_EnciendeElVentilador()
+    {
+        var db = BaseDatosFalsa.EscenarioCompleto();
+        db.Actuadores.Add(new Actuador { IdActuador = 22, NombreActuador = "Ventilador", TipoActuador = "VENTILADOR", EstadoActual = "APAGADO", IdNodo = 1 });
+
+        var r = await Servicios.Eventos(db).RegistrarEventoAsync(Dto("TEMPERATURA_FUERA_DE_RANGO", "ENCENDER", "VENTILADOR"));
+
+        Assert.True(r.Exito, r.Mensaje);
+        Assert.Equal(22, Assert.Single(db.Eventos).IdActuador);
+        Assert.Equal("ENCENDIDO", db.Actuadores.Single(a => a.IdActuador == 22).EstadoActual);
+    }
+
+    [Fact]
+    public async Task TipoActuadorDesconocido_EsValidacionYNoGuardaNada()
+    {
+        var db = BaseDatosFalsa.EscenarioCompleto();
+
+        var r = await Servicios.Eventos(db).RegistrarEventoAsync(Dto("MOVIMIENTO_DETECTADO", "ENCENDER", "LED", "MOTOR"));
+
+        Assert.Equal(TipoError.Validacion, r.Error);
+        Assert.Empty(db.Eventos);
     }
 
     [Fact]

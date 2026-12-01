@@ -1,6 +1,3 @@
-using System.Data;
-using MySqlConnector;
-using WebApiNCapas.Data.Errors;
 using WebApiNCapas.Data.Mappers;
 using WebApiNCapas.Entities;
 
@@ -12,100 +9,36 @@ namespace WebApiNCapas.Data.Repositories;
 /// </summary>
 public class EventoRepository : IEventoRepository
 {
-    private readonly DbConnectionFactory _connectionFactory;
+    private readonly DbConnectionFactory _db;
 
-    public EventoRepository(DbConnectionFactory connectionFactory)
+    public EventoRepository(DbConnectionFactory db)
     {
-        _connectionFactory = connectionFactory;
+        _db = db;
     }
 
     /// <summary>
     /// sp_event_insert: guarda un evento y devuelve su nuevo id.
     /// Si evento.FechaHoraEvento es default (no asignada), se envía NULL y MySQL usa la hora del servidor.
     /// </summary>
-    public async Task<int> InsertarAsync(Evento evento)
-    {
-        try
-        {
-            await using var connection = _connectionFactory.CreateConnection();
-            await connection.OpenAsync();
-
-            await using var command = new MySqlCommand("sp_event_insert", connection)
-            {
-                CommandType = CommandType.StoredProcedure
-            };
-            command.Parameters.Add(new MySqlParameter("@p_event_type", MySqlDbType.VarChar, 30) { Value = evento.TipoEvento });
-            command.Parameters.Add(new MySqlParameter("@p_event_datetime", MySqlDbType.DateTime)
-            {
-                Value = evento.FechaHoraEvento == default ? DBNull.Value : evento.FechaHoraEvento
-            });
-            command.Parameters.Add(new MySqlParameter("@p_description", MySqlDbType.VarChar, 200) { Value = (object?)evento.DescEvento ?? DBNull.Value });
-            command.Parameters.Add(new MySqlParameter("@p_action", MySqlDbType.VarChar, 100) { Value = (object?)evento.Accion ?? DBNull.Value });
-            command.Parameters.Add(new MySqlParameter("@p_reason", MySqlDbType.VarChar, 100) { Value = (object?)evento.Motivo ?? DBNull.Value });
-            command.Parameters.Add(new MySqlParameter("@p_trip_id", MySqlDbType.Int32) { Value = evento.IdViaje });
-            command.Parameters.Add(new MySqlParameter("@p_node_id", MySqlDbType.Int32) { Value = evento.IdNodo });
-            command.Parameters.Add(new MySqlParameter("@p_actuator_id", MySqlDbType.Int32) { Value = (object?)evento.IdActuador ?? DBNull.Value });
-
-            var resultado = await command.ExecuteScalarAsync();
-            return Convert.ToInt32(resultado);
-        }
-        catch (MySqlException ex)
-        {
-            throw ErrorDatosTraductor.Traducir(ex, "sp_event_insert");
-        }
-    }
+    public Task<int> InsertarAsync(Evento evento) =>
+        _db.EscalarAsync("sp_event_insert",
+            Parametro.Texto("@p_event_type", evento.TipoEvento, 30),
+            Parametro.FechaHora("@p_event_datetime", evento.FechaHoraEvento),
+            Parametro.Texto("@p_description", evento.DescEvento, 200),
+            Parametro.Texto("@p_action", evento.Accion, 100),
+            Parametro.Texto("@p_reason", evento.Motivo, 100),
+            Parametro.Entero("@p_trip_id", evento.IdViaje),
+            Parametro.Entero("@p_node_id", evento.IdNodo),
+            Parametro.Entero("@p_actuator_id", evento.IdActuador));
 
     /// <summary>sp_event_get_by_id: un evento por id. Devuelve null si no existe.</summary>
-    public async Task<Evento?> ObtenerPorIdAsync(int idEvento)
-    {
-        try
-        {
-            await using var connection = _connectionFactory.CreateConnection();
-            await connection.OpenAsync();
-
-            await using var command = new MySqlCommand("sp_event_get_by_id", connection)
-            {
-                CommandType = CommandType.StoredProcedure
-            };
-            command.Parameters.Add(new MySqlParameter("@p_event_id", MySqlDbType.Int32) { Value = idEvento });
-
-            await using var reader = await command.ExecuteReaderAsync();
-            return await reader.ReadAsync() ? EventoMapper.MapearDesdeReader(reader) : null;
-        }
-        catch (MySqlException ex)
-        {
-            throw ErrorDatosTraductor.Traducir(ex, "sp_event_get_by_id");
-        }
-    }
+    public Task<Evento?> ObtenerPorIdAsync(int idEvento) =>
+        _db.ObtenerAsync("sp_event_get_by_id", EventoMapper.MapearDesdeReader,
+            Parametro.Entero("@p_event_id", idEvento));
 
     /// <summary>sp_event_list_by_trip: eventos de un viaje, del más reciente al más antiguo. limite null = todos.</summary>
-    public async Task<IEnumerable<Evento>> ListarPorViajeAsync(int idViaje, int? limite = null)
-    {
-        try
-        {
-            var lista = new List<Evento>();
-
-            await using var connection = _connectionFactory.CreateConnection();
-            await connection.OpenAsync();
-
-            await using var command = new MySqlCommand("sp_event_list_by_trip", connection)
-            {
-                CommandType = CommandType.StoredProcedure
-            };
-            command.Parameters.Add(new MySqlParameter("@p_trip_id", MySqlDbType.Int32) { Value = idViaje });
-            command.Parameters.Add(new MySqlParameter("@p_limit", MySqlDbType.Int32) { Value = (object?)limite ?? DBNull.Value });
-
-            await using var reader = await command.ExecuteReaderAsync();
-            while (await reader.ReadAsync())
-            {
-                lista.Add(EventoMapper.MapearDesdeReader(reader));
-            }
-
-            return lista;
-        }
-        catch (MySqlException ex)
-        {
-            throw ErrorDatosTraductor.Traducir(ex, "sp_event_list_by_trip");
-        }
-    }
+    public async Task<IEnumerable<Evento>> ListarPorViajeAsync(int idViaje, int? limite = null) =>
+        await _db.ListarAsync("sp_event_list_by_trip", EventoMapper.MapearDesdeReader,
+            Parametro.Entero("@p_trip_id", idViaje),
+            Parametro.Entero("@p_limit", limite));
 }

@@ -53,11 +53,18 @@ public class EventoService : IEventoService
                 $"Tipo de evento desconocido: '{dto.TipoEvento}'. Valores permitidos: {string.Join(", ", Catalogos.TiposEvento.Todos)}.");
         }
 
-        // 3. Acción: obligatoria si hay actuadores, y siempre ENCENDER o APAGAR si se envía
+        // 3. Actuadores de tipo conocido; acción obligatoria si hay actuadores, y siempre ENCENDER o APAGAR si se envía
         var nombresActuadores = dto.Actuadores
             .Where(a => !string.IsNullOrWhiteSpace(a))
             .Distinct(Catalogos.Comparador)
             .ToList();
+
+        var desconocido = nombresActuadores.FirstOrDefault(a => !Catalogos.TiposActuador.Todos.Contains(a));
+        if (desconocido is not null)
+        {
+            return Resultado<EventoRegistradoDto>.Fallo(TipoError.Validacion,
+                $"Tipo de actuador desconocido: '{desconocido}'. Valores permitidos: {string.Join(", ", Catalogos.TiposActuador.Todos)}.");
+        }
 
         string? estadoResultante = null;
         if (!string.IsNullOrWhiteSpace(dto.Accion))

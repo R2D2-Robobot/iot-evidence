@@ -2,8 +2,14 @@
 ### Pruebas de la API iot_cadena_frio (VS Code: extensión REST Client;
 ### Visual Studio / Rider: abrir este archivo y presionar "Send Request")
 ###
-### 1. Registrar el nodo en MySQL con API/database/seed_first_node.sql
+### 1. Registrar el viaje y los nodos con scripts_registro/00_base.sql y 01_N1..05_N5.sql
 ### 2. Cambiar @mac por la MAC de tu NodeMCU y @viaje por el id que mostró el script
+###
+### tipoSensor y rango aceptado (Business/Reglas/ReglasSensores.cs):
+###   MOVIMIENTO 0 o 1 (1 = ALERTA)     LUZ 0-1024 (>= 600 = ALERTA)
+###   TEMPERATURA -40 a 80 °C (fuera de 2-8 = ALERTA)     HUMEDAD 0-100 %
+###   VOLTAJE 0-26 V     CORRIENTE -3200 a 3200 mA     ACELERACION -16 a 16 g     PESO >= 0
+### Actuadores: LED, BUZZER, VENTILADOR
 ### 3. dotnet run --project src/WebApiNCapas.Api
 ### ===============================================================
 @baseUrl = http://localhost:5057
@@ -48,6 +54,30 @@ POST {{baseUrl}}/api/eventos
 Content-Type: application/json
 
 { "mac": "{{mac}}", "tipoEvento": "NODO_INICIADO", "descripcion": "Nodo conectado a WiFi" }
+
+### 6b. Lectura del DHT11 (nodo N1 o N2): 9.5 °C -> estadoLectura = ALERTA
+POST {{baseUrl}}/api/lecturas
+Content-Type: application/json
+
+{ "mac": "{{mac}}", "tipoSensor": "TEMPERATURA", "valor": 9.5 }
+
+### 6c. Evento del nodo N1: temperatura fuera de rango, encendió el ventilador
+POST {{baseUrl}}/api/eventos
+Content-Type: application/json
+
+{
+  "mac": "{{mac}}",
+  "tipoEvento": "TEMPERATURA_FUERA_DE_RANGO",
+  "accion": "ENCENDER",
+  "actuadores": ["VENTILADOR"],
+  "descripcion": "Temperatura de 9.5 °C"
+}
+
+### 6d. Evento del nodo N1: temperatura de vuelta en rango, apagó el ventilador
+POST {{baseUrl}}/api/eventos
+Content-Type: application/json
+
+{ "mac": "{{mac}}", "tipoEvento": "TEMPERATURA_EN_RANGO", "accion": "APAGAR", "actuadores": ["VENTILADOR"] }
 
 ### 7. Lecturas del viaje (más recientes primero)
 GET {{baseUrl}}/api/viajes/{{viaje}}/lecturas?limite=20

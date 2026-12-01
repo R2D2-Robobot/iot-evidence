@@ -36,6 +36,13 @@ public class BaseDatosFalsa
         return db;
     }
 
+    /// <summary>Agrega al nodo 1 un sensor ACTIVO de ese tipo y su fila en mide (variable = id + 100).</summary>
+    public void AgregarSensor(int idSensor, string tipoSensor)
+    {
+        Sensores.Add(new Sensor { IdSensor = idSensor, NombreSensor = tipoSensor, TipoSensor = tipoSensor, EstadoSensor = "ACTIVO", IdNodo = 1 });
+        Mide.Add(new Mide { IdSensor = idSensor, IdVariable = idSensor + 100 });
+    }
+
     public void VerificarDisponible()
     {
         if (Caida)

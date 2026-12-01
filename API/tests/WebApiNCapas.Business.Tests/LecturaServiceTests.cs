@@ -68,6 +68,48 @@ public class LecturaServiceTests
         Assert.Equal(TipoError.Validacion, r.Error);
     }
 
+    [Theory]
+    [InlineData("TEMPERATURA", 5, "NORMAL")]
+    [InlineData("TEMPERATURA", 2, "NORMAL")]
+    [InlineData("TEMPERATURA", 8, "NORMAL")]
+    [InlineData("TEMPERATURA", 1.9, "ALERTA")]
+    [InlineData("TEMPERATURA", 8.1, "ALERTA")]
+    [InlineData("HUMEDAD", 65.5, "NORMAL")]
+    [InlineData("VOLTAJE", 4.98, "NORMAL")]
+    [InlineData("CORRIENTE", -120, "NORMAL")]
+    [InlineData("ACELERACION", 1.2, "NORMAL")]
+    [InlineData("PESO", 512, "NORMAL")]
+    public async Task SensoresNuevos_GuardanLecturaConEstadoCorrecto(string tipo, decimal valor, string estadoEsperado)
+    {
+        var db = BaseDatosFalsa.EscenarioCompleto();
+        db.AgregarSensor(30, tipo);
+
+        var r = await Servicios.Lecturas(db).RegistrarLecturaAsync(Dto(tipo, valor));
+
+        Assert.True(r.Exito, r.Mensaje);
+        Assert.Equal(estadoEsperado, r.Datos!.EstadoLectura);
+        Assert.Equal(30, r.Datos.IdSensor);
+        Assert.Equal(130, r.Datos.IdVariable);
+    }
+
+    [Theory]
+    [InlineData("TEMPERATURA", 81)]
+    [InlineData("HUMEDAD", 101)]
+    [InlineData("VOLTAJE", -1)]
+    [InlineData("CORRIENTE", 3201)]
+    [InlineData("ACELERACION", -17)]
+    [InlineData("PESO", -1)]
+    public async Task SensoresNuevos_FueraDeRango_EsValidacion(string tipo, decimal valor)
+    {
+        var db = BaseDatosFalsa.EscenarioCompleto();
+        db.AgregarSensor(30, tipo);
+
+        var r = await Servicios.Lecturas(db).RegistrarLecturaAsync(Dto(tipo, valor));
+
+        Assert.Equal(TipoError.Validacion, r.Error);
+        Assert.Empty(db.Lecturas);
+    }
+
     [Fact]
     public async Task MacYTipoEnOtroFormato_SeAceptan()
     {

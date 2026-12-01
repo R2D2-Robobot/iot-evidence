@@ -9,13 +9,20 @@ public static class Catalogos
 {
     public static readonly StringComparer Comparador = StringComparer.OrdinalIgnoreCase;
 
-    /// <summary>Valores de sensor.tipo_sensor.</summary>
+    /// <summary>
+    /// Valores de sensor.tipo_sensor. El rango válido y la regla de ALERTA de cada uno
+    /// están en Reglas/ReglasSensores.cs: un tipo solo se acepta si tiene regla ahí.
+    /// </summary>
     public static class TiposSensor
     {
-        public const string Movimiento = "MOVIMIENTO";   // PIR
-        public const string Luz = "LUZ";                 // Fotorresistencia (LDR)
-
-        public static readonly HashSet<string> Todos = new(Comparador) { Movimiento, Luz };
+        public const string Movimiento = "MOVIMIENTO";     // PIR
+        public const string Luz = "LUZ";                   // Fotorresistencia (LDR)
+        public const string Temperatura = "TEMPERATURA";   // DHT11
+        public const string Humedad = "HUMEDAD";           // DHT11
+        public const string Voltaje = "VOLTAJE";           // INA219
+        public const string Corriente = "CORRIENTE";       // INA219
+        public const string Aceleracion = "ACELERACION";   // HW-013
+        public const string Peso = "PESO";                 // Sensor de peso
     }
 
     /// <summary>Valores de actuador.tipo_actuador.</summary>
@@ -23,8 +30,9 @@ public static class Catalogos
     {
         public const string Led = "LED";
         public const string Buzzer = "BUZZER";
+        public const string Ventilador = "VENTILADOR";
 
-        public static readonly HashSet<string> Todos = new(Comparador) { Led, Buzzer };
+        public static readonly HashSet<string> Todos = new(Comparador) { Led, Buzzer, Ventilador };
     }
 
     /// <summary>Valores de evento.tipo_evento.</summary>
@@ -34,10 +42,13 @@ public static class Catalogos
         public const string MovimientoDetectado = "MOVIMIENTO_DETECTADO";
         public const string CajaAbierta = "CAJA_ABIERTA";
         public const string AlarmaApagada = "ALARMA_APAGADA";
+        public const string TemperaturaFueraDeRango = "TEMPERATURA_FUERA_DE_RANGO";   // p. ej. encender el ventilador
+        public const string TemperaturaEnRango = "TEMPERATURA_EN_RANGO";               // p. ej. apagar el ventilador
 
         public static readonly HashSet<string> Todos = new(Comparador)
         {
-            NodoIniciado, MovimientoDetectado, CajaAbierta, AlarmaApagada
+            NodoIniciado, MovimientoDetectado, CajaAbierta, AlarmaApagada,
+            TemperaturaFueraDeRango, TemperaturaEnRango
         };
     }
 

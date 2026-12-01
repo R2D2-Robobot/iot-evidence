@@ -4,6 +4,7 @@ using WebApiNCapas.Business.Common;
 using WebApiNCapas.Business.Configuration;
 using WebApiNCapas.Business.Constants;
 using WebApiNCapas.Business.Context;
+using WebApiNCapas.Business.Reglas;
 using WebApiNCapas.Data.Errors;
 using WebApiNCapas.Data.Repositories;
 using WebApiNCapas.Entities;
@@ -13,7 +14,8 @@ namespace WebApiNCapas.Business.Services;
 
 /// <summary>
 /// Implementación de ILecturaService: convierte la lectura simple del NodeMCU en un registro
-/// completo (sensor, variable, viaje, estado) y valida el valor según el tipo de sensor.
+/// completo (sensor, variable, viaje, estado) y valida el valor con la regla de su tipo
+/// de sensor (Reglas/ReglasSensores.cs).
 /// Tabla: lectura
 /// </summary>
 public class LecturaService : ILecturaService
@@ -21,6 +23,7 @@ public class LecturaService : ILecturaService
     private readonly IContextoNodoResolver _contextoResolver;
     private readonly ILecturaRepository _lecturaRepository;
     private readonly ReglasNegocioOptions _reglas;
+    private readonly IReadOnlyDictionary<string, ReglaSensor> _reglasSensores;
     private readonly ILogger<LecturaService> _logger;
 
     public LecturaService(
@@ -32,6 +35,7 @@ public class LecturaService : ILecturaService
         _contextoResolver = contextoResolver;
         _lecturaRepository = lecturaRepository;
         _reglas = reglas.Value;
+        _reglasSensores = ReglasSensores.Crear(_reglas);
         _logger = logger;
     }
 
@@ -44,16 +48,16 @@ public class LecturaService : ILecturaService
                 "Se requieren 'mac', 'tipoSensor' y 'valor'.");
         }
 
-        // 2. Tipo de sensor conocido
-        if (!Catalogos.TiposSensor.Todos.Contains(dto.TipoSensor))
+        // 2. Tipo de sensor conocido (tiene regla en ReglasSensores)
+        if (!_reglasSensores.TryGetValue(dto.TipoSensor, out var regla))
         {
             return Resultado<LecturaRegistradaDto>.Fallo(TipoError.Validacion,
-                $"Tipo de sensor desconocido: '{dto.TipoSensor}'. Valores permitidos: {string.Join(", ", Catalogos.TiposSensor.Todos)}.");
+                $"Tipo de sensor desconocido: '{dto.TipoSensor}'. Valores permitidos: {string.Join(", ", _reglasSensores.Keys)}.");
         }
 
-        // 7 (antes de consultar la base de datos). Valor válido para ese tipo de sensor
+        // 7 (antes de consultar la base de datos). Valor dentro del rango de ese tipo de sensor
         var valor = dto.Valor.Value;
-        var errorValor = ValidarValor(dto.TipoSensor, valor);
+        var errorValor = regla.Validar(dto.TipoSensor, valor);
         if (errorValor is not null)
         {
             return Resultado<LecturaRegistradaDto>.Fallo(TipoError.Validacion, errorValor);
@@ -102,7 +106,7 @@ public class LecturaService : ILecturaService
             var lectura = new Lectura
             {
                 Valor = valor,
-                EstadoLectura = DeterminarEstado(dto.TipoSensor, valor),
+                EstadoLectura = regla.EsAlerta(valor) ? Catalogos.EstadosLectura.Alerta : Catalogos.EstadosLectura.Normal,
                 IdSensor = sensor.IdSensor,
                 IdVariable = variables[0],
                 IdViaje = ctx.ViajeActivo!.IdViaje
@@ -164,45 +168,5 @@ public class LecturaService : ILecturaService
         {
             return ErroresDatos.AResultado<IEnumerable<Lectura>>(ex, _logger);
         }
-    }
-
-    /// <summary>
-    /// Valida el valor según el tipo de sensor. Devuelve el mensaje de error, o null si es válido.
-    /// MOVIMIENTO (PIR): solo 0 o 1. LUZ (LDR): de 0 a RangoLuzMaximo.
-    /// </summary>
-    private string? ValidarValor(string tipoSensor, decimal valor)
-    {
-        if (Catalogos.Comparador.Equals(tipoSensor, Catalogos.TiposSensor.Movimiento))
-        {
-            return valor is 0 or 1 ? null : "El sensor MOVIMIENTO (PIR) solo acepta 0 o 1.";
-        }
-
-        if (Catalogos.Comparador.Equals(tipoSensor, Catalogos.TiposSensor.Luz))
-        {
-            return valor >= 0 && valor <= _reglas.RangoLuzMaximo
-                ? null
-                : $"El sensor LUZ acepta valores de 0 a {_reglas.RangoLuzMaximo}.";
-        }
-
-        return null;
-    }
-
-    /// <summary>
-    /// Decide el estado de la lectura. MOVIMIENTO: 1 = ALERTA. LUZ: igual o mayor al umbral = ALERTA.
-    /// Marcar ALERTA no crea eventos ni enciende actuadores: eso lo decide y lo reporta el nodo.
-    /// </summary>
-    private string DeterminarEstado(string tipoSensor, decimal valor)
-    {
-        if (Catalogos.Comparador.Equals(tipoSensor, Catalogos.TiposSensor.Movimiento))
-        {
-            return valor == 1 ? Catalogos.EstadosLectura.Alerta : Catalogos.EstadosLectura.Normal;
-        }
-
-        if (Catalogos.Comparador.Equals(tipoSensor, Catalogos.TiposSensor.Luz))
-        {
-            return valor >= _reglas.UmbralLuzAlerta ? Catalogos.EstadosLectura.Alerta : Catalogos.EstadosLectura.Normal;
-        }
-
-        return Catalogos.EstadosLectura.Normal;
     }
 }
