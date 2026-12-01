@@ -89,6 +89,7 @@ public static class Catalogos
         public const string Alerta = "ALERTA";
         public const string Advertencia = "ADVERTENCIA";   // PESO: entre el límite crítico y el normal
         public const string Critico = "CRITICO";           // PESO: por debajo del límite crítico
+        public const string EsperandoCarga = "ESPERANDO_CARGA";   // PESO: el nodo aún no detecta la caja cargada
         public const string Error = "ERROR";
     }
 

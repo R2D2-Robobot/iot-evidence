@@ -63,6 +63,14 @@ public class LecturaService : ILecturaService
             return Resultado<LecturaRegistradaDto>.Fallo(TipoError.Validacion, errorValor);
         }
 
+        // 8 (también antes de la base de datos). Estado: el que envió el nodo, si su sensor lo permite;
+        // si no envió ninguno, el que calcula la regla
+        var (estado, errorEstado) = regla.ResolverEstado(dto.TipoSensor, valor, dto.Estado);
+        if (errorEstado is not null)
+        {
+            return Resultado<LecturaRegistradaDto>.Fallo(TipoError.Validacion, errorEstado);
+        }
+
         try
         {
             // 3. Contexto del nodo (nodo activo + viaje en curso)
@@ -102,11 +110,11 @@ public class LecturaService : ILecturaService
                     $"El sensor {sensor.IdSensor} mide varias variables; todavía no se soporta elegir cuál.");
             }
 
-            // 8. Estado de la lectura y 9. guardado (la hora la pone el servidor)
+            // 9. Guardado (la hora la pone el servidor)
             var lectura = new Lectura
             {
                 Valor = valor,
-                EstadoLectura = regla.Estado(valor),
+                EstadoLectura = estado,
                 IdSensor = sensor.IdSensor,
                 IdVariable = variables[0],
                 IdViaje = ctx.ViajeActivo!.IdViaje

@@ -180,8 +180,9 @@ END $$
 --    * The (p_sensor_id, p_variable_id) pair must exist in "mide"
 --      (FK fk_lectura_mide), otherwise MySQL raises error 1452.
 --    * p_reading_status may be NULL, or 'NORMAL', 'ALERTA', 'ADVERTENCIA',
---      'CRITICO' (weight readings) or 'ERROR'. Requires
---      alter_lectura_estado_peso.sql for ADVERTENCIA and CRITICO.
+--      'CRITICO', 'ESPERANDO_CARGA' (weight readings) or 'ERROR'. Requires
+--      alter_lectura_estado_peso.sql (ADVERTENCIA, CRITICO) and
+--      alter_lectura_estado_esperando_carga.sql (ESPERANDO_CARGA).
 DROP PROCEDURE IF EXISTS sp_reading_insert $$
 CREATE PROCEDURE sp_reading_insert(
     IN p_value            DECIMAL(10,2),

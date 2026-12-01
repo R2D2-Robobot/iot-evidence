@@ -12,7 +12,12 @@ namespace WebApiNCapas.Business.Reglas;
 /// <param name="Maximo">Valor máximo aceptado.</param>
 /// <param name="Estado">Devuelve el estado_lectura del valor (Catalogos.EstadosLectura).</param>
 /// <param name="SoloEnteros">true si el valor no puede tener decimales (por ejemplo, el PIR).</param>
-public sealed record ReglaSensor(decimal Minimo, decimal Maximo, Func<decimal, string> Estado, bool SoloEnteros = false)
+/// <param name="EstadosDelNodo">
+/// Estados que el nodo puede enviar en el campo "estado" para que se guarden tal cual.
+/// null: el sensor no acepta estado y la API siempre lo calcula.
+/// </param>
+public sealed record ReglaSensor(decimal Minimo, decimal Maximo, Func<decimal, string> Estado,
+                                 bool SoloEnteros = false, IReadOnlySet<string>? EstadosDelNodo = null)
 {
     /// <summary>Devuelve el mensaje de error, o null si el valor es válido.</summary>
     public string? Validar(string tipoSensor, decimal valor)
@@ -23,6 +28,32 @@ public sealed record ReglaSensor(decimal Minimo, decimal Maximo, Func<decimal, s
             return $"El sensor {tipoSensor.ToUpperInvariant()} acepta valores {enteros}de {Minimo} a {Maximo}.";
         }
         return null;
+    }
+
+    /// <summary>
+    /// Estado que se guarda: el que envió el nodo (normalizado) o, si no envió, el calculado.
+    /// Devuelve error si el nodo envió un estado que este sensor no acepta.
+    /// </summary>
+    public (string? Estado, string? Error) ResolverEstado(string tipoSensor, decimal valor, string? estadoDelNodo)
+    {
+        if (string.IsNullOrWhiteSpace(estadoDelNodo))
+        {
+            return (Estado(valor), null);
+        }
+
+        var tipo = tipoSensor.ToUpperInvariant();
+        if (EstadosDelNodo is null)
+        {
+            return (null, $"El sensor {tipo} no acepta el campo 'estado'; la API calcula su estado.");
+        }
+
+        // "ESPERANDO CARGA", "esperando_carga" y "Esperando-Carga" se guardan como ESPERANDO_CARGA
+        var normalizado = string.Join('_', estadoDelNodo.Trim().ToUpperInvariant()
+            .Split([' ', '-', '_'], StringSplitOptions.RemoveEmptyEntries));
+
+        return EstadosDelNodo.Contains(normalizado)
+            ? (normalizado, null)
+            : (null, $"Estado '{estadoDelNodo}' no válido para {tipo}. Valores permitidos: {string.Join(", ", EstadosDelNodo)}.");
     }
 }
 
@@ -37,6 +68,10 @@ public static class ReglasSensores
         v => condicion(v) ? E.Alerta : E.Normal;
 
     private static readonly Func<decimal, string> SinAlerta = _ => E.Normal;
+
+    /// <summary>Estados que N3 puede enviar con la lectura de PESO.</summary>
+    private static readonly IReadOnlySet<string> EstadosPeso =
+        new HashSet<string>(Catalogos.Comparador) { E.Normal, E.Advertencia, E.Critico, E.EsperandoCarga };
 
     /// <summary>PESO: NORMAL desde PesoNormalMinimo, ADVERTENCIA desde PesoAdvertenciaMinimo, CRITICO abajo.</summary>
     private static Func<decimal, string> EstadoPeso(ReglasNegocioOptions o) =>
@@ -62,7 +97,9 @@ public static class ReglasSensores
             [T.Corriente]   = new(-5000, 5000, SinAlerta),
             // HW-013, en g
             [T.Aceleracion] = new(-16, 16, SinAlerta),
-            // HX711 + celda de carga (N3), en g, no negativo: >= 75 NORMAL, 10-75 ADVERTENCIA, < 10 CRITICO
-            [T.Peso]        = new(0, 99_999_999.99m, EstadoPeso(o))
+            // HX711 + celda de carga (N3), en g, no negativo. Si N3 envía "estado"
+            // (NORMAL, ADVERTENCIA, CRITICO o ESPERANDO_CARGA) se guarda ese; si no,
+            // la API lo calcula: >= 75 NORMAL, 10-75 ADVERTENCIA, < 10 CRITICO
+            [T.Peso]        = new(0, 99_999_999.99m, EstadoPeso(o), EstadosDelNodo: EstadosPeso)
         };
 }

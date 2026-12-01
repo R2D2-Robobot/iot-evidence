@@ -10,6 +10,7 @@
 ###   TEMPERATURA -40 a 80 °C (fuera de 2-8 = ALERTA)     HUMEDAD 0-100 %
 ###   CORRIENTE -5000 a 5000 mA (ACS712-05B)     ACELERACION -16 a 16 g     VOLTAJE 0-26 V
 ###   PESO >= 0 g (>= 75 NORMAL, 10-75 ADVERTENCIA, < 10 CRITICO)
+###        o el "estado" que envíe N3: NORMAL, ADVERTENCIA, CRITICO o ESPERANDO_CARGA
 ### Actuadores: LED, BUZZER, VENTILADOR
 ### Eventos: NODO_INICIADO, MOVIMIENTO_DETECTADO, CAJA_ABIERTA, ALARMA_APAGADA,
 ###          TEMPERATURA_ALTA, TEMPERATURA_BAJA, TEMPERATURA_NORMALIZADA, HUMEDAD_ALTA (N1),
@@ -94,6 +95,13 @@ POST {{baseUrl}}/api/lecturas
 Content-Type: application/json
 
 { "mac": "{{mac}}", "tipoSensor": "PESO", "valor": 40 }
+
+### 6g. Lectura del HX711 con el estado que calculó N3: caja vacía antes de cargarla
+###     -> estadoLectura = ESPERANDO_CARGA (requiere database/alter_lectura_estado_esperando_carga.sql)
+POST {{baseUrl}}/api/lecturas
+Content-Type: application/json
+
+{ "mac": "{{mac}}", "tipoSensor": "PESO", "valor": 0, "estado": "ESPERANDO_CARGA" }
 
 ### 7. Lecturas del viaje (más recientes primero)
 GET {{baseUrl}}/api/viajes/{{viaje}}/lecturas?limite=20

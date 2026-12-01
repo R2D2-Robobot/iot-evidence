@@ -7,8 +7,8 @@ namespace WebApiNCapas.Business.Tests;
 /// <summary>Reglas de LecturaService: validación de valores, estado de la lectura y contexto del nodo.</summary>
 public class LecturaServiceTests
 {
-    private static RegistrarLecturaDto Dto(string tipo, decimal? valor, string mac = BaseDatosFalsa.Mac) =>
-        new() { Mac = mac, TipoSensor = tipo, Valor = valor };
+    private static RegistrarLecturaDto Dto(string tipo, decimal? valor, string mac = BaseDatosFalsa.Mac, string? estado = null) =>
+        new() { Mac = mac, TipoSensor = tipo, Valor = valor, Estado = estado };
 
     [Theory]
     [InlineData(1, "ALERTA")]
@@ -112,6 +112,55 @@ public class LecturaServiceTests
         Assert.True(r.Exito, r.Mensaje);
         Assert.Equal(estadoEsperado, r.Datos!.EstadoLectura);
         Assert.Equal(estadoEsperado, Assert.Single(db.Lecturas).EstadoLectura);
+    }
+
+    /// <summary>Si N3 envía "estado", se guarda ese en lugar del calculado (aunque el valor diga otra cosa).</summary>
+    [Theory]
+    [InlineData(0, "ESPERANDO_CARGA", "ESPERANDO_CARGA")]
+    [InlineData(0, "ESPERANDO CARGA", "ESPERANDO_CARGA")]   // como lo escribe el firmware
+    [InlineData(0, "esperando_carga", "ESPERANDO_CARGA")]
+    [InlineData(40, "NORMAL", "NORMAL")]
+    [InlineData(120, "advertencia", "ADVERTENCIA")]
+    [InlineData(5, "CRITICO", "CRITICO")]
+    public async Task Peso_ConEstadoDelNodo_GuardaEseEstado(decimal valor, string estadoEnviado, string estadoEsperado)
+    {
+        var db = BaseDatosFalsa.EscenarioCompleto();
+        db.AgregarSensor(30, "PESO");
+
+        var r = await Servicios.Lecturas(db).RegistrarLecturaAsync(Dto("PESO", valor, estado: estadoEnviado));
+
+        Assert.True(r.Exito, r.Mensaje);
+        Assert.Equal(estadoEsperado, r.Datos!.EstadoLectura);
+        Assert.Equal(estadoEsperado, Assert.Single(db.Lecturas).EstadoLectura);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public async Task Peso_EstadoVacio_SeCalcula(string estadoEnviado)
+    {
+        var db = BaseDatosFalsa.EscenarioCompleto();
+        db.AgregarSensor(30, "PESO");
+
+        var r = await Servicios.Lecturas(db).RegistrarLecturaAsync(Dto("PESO", 40, estado: estadoEnviado));
+
+        Assert.True(r.Exito, r.Mensaje);
+        Assert.Equal("ADVERTENCIA", r.Datos!.EstadoLectura);
+    }
+
+    [Theory]
+    [InlineData("PESO", "LLENO")]
+    [InlineData("PESO", "ALERTA")]
+    [InlineData("TEMPERATURA", "NORMAL")]   // solo el PESO acepta estado
+    public async Task EstadoNoPermitido_EsValidacionYNoGuardaNada(string tipo, string estadoEnviado)
+    {
+        var db = BaseDatosFalsa.EscenarioCompleto();
+        db.AgregarSensor(30, tipo);
+
+        var r = await Servicios.Lecturas(db).RegistrarLecturaAsync(Dto(tipo, 5, estado: estadoEnviado));
+
+        Assert.Equal(TipoError.Validacion, r.Error);
+        Assert.Empty(db.Lecturas);
     }
 
     [Theory]
