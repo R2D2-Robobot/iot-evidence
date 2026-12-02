@@ -13,7 +13,7 @@
 USE iot_cadena_frio;
 
 -- 1. MAC del nodo (mayusculas con ':' , como la imprime WiFi.macAddress())
-SET @mac = UPPER(TRIM('PENDIENTE'));   -- PENDIENTE: poner la MAC real de N4
+SET @mac = UPPER(TRIM('48:3F:DA:0D:F1:37'));   -- MAC del NodeMCU N4
 
 -- 2. Caja del viaje en curso.
 --    Se reinicia antes porque SELECT ... INTO no cambia la variable si no hay filas.
@@ -29,7 +29,6 @@ WHERE direccion_mac = @mac;
 
 -- Frenos: si la MAC ya existe o no tiene formato AA:BB:CC:DD:EE:FF, la
 -- subconsulta devuelve 2 filas, MySQL lanza el error 1242 y Workbench se detiene.
--- (Con 'PENDIENTE' el script se detiene aqui a proposito.)
 SET @freno = (SELECT 1 FROM nodo WHERE direccion_mac = @mac UNION ALL SELECT 1);
 SET @freno = (SELECT 1 FROM DUAL WHERE NOT (@mac REGEXP '^([0-9A-F]{2}:){5}[0-9A-F]{2}$')
               UNION ALL SELECT 1);
