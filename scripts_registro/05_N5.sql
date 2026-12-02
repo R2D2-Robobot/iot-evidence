@@ -12,7 +12,7 @@
 USE iot_cadena_frio;
 
 -- 1. MAC del nodo (mayusculas con ':' , como la imprime WiFi.macAddress())
-SET @mac = UPPER(TRIM('50:02:91:F8:1F:BF'));   -- MAC del NodeMCU N5 (placa nueva; 24:D7:EB:CC:CA:7E ahora es N2)
+SET @mac = UPPER(TRIM('C4:5B:BE:72:FE:0A'));   -- MAC del NodeMCU N5 (placa prestada, registrada en la red del departamento)
 
 -- 2. Caja del viaje en curso.
 --    Se reinicia antes porque SELECT ... INTO no cambia la variable si no hay filas.
