@@ -14,11 +14,17 @@ public class ReglasNegocioOptions
     /// <summary>Valor máximo válido de la fotorresistencia (analogRead del ESP8266 en A0 devuelve 0-1024).</summary>
     public int RangoLuzMaximo { get; set; } = 1024;
 
-    /// <summary>Temperatura mínima (°C) de la cadena de frío; por debajo la lectura es ALERTA.</summary>
-    public decimal TemperaturaMinima { get; set; } = 2;
+    /// <summary>
+    /// Temperatura mínima (°C); por debajo la lectura es ALERTA. Hoy 18, igual que TEMP_MIN de N1
+    /// (umbrales de prueba a temperatura ambiente; la vacuna real usa 2).
+    /// </summary>
+    public decimal TemperaturaMinima { get; set; } = 18;
 
-    /// <summary>Temperatura máxima (°C) de la cadena de frío; por encima la lectura es ALERTA.</summary>
-    public decimal TemperaturaMaxima { get; set; } = 8;
+    /// <summary>
+    /// Temperatura máxima (°C); por encima la lectura es ALERTA. Hoy 30, igual que TEMP_MAX de N1
+    /// (arriba de esto se enciende el ventilador; la vacuna real usa 8).
+    /// </summary>
+    public decimal TemperaturaMaxima { get; set; } = 30;
 
     /// <summary>
     /// Minutos que una lectura de temperatura cuenta para el problema de temperatura de la caja.

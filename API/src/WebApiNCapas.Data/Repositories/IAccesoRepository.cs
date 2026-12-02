@@ -9,7 +9,7 @@ namespace WebApiNCapas.Data.Repositories;
 public interface IAccesoRepository
 {
     /// <summary>
-    /// Guarda la lectura de la tarjeta y decide si es PERMITIDO (tarjeta ACTIVA del doctor del viaje)
+    /// Guarda la lectura de la tarjeta y decide si es PERMITIDO (tarjeta ACTIVA de un usuario DOCTOR)
     /// o DENEGADO. uid debe venir normalizado (hexadecimal en mayúsculas, sin espacios).
     /// </summary>
     Task<AccesoRegistradoDto> RegistrarAsync(int idViaje, string uid);

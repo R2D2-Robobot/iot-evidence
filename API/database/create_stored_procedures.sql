@@ -393,7 +393,9 @@ END $$
 --       * it exists in tarjeta_rfid (uid_hash may hold the plain UID or its
 --         SHA-256, both are accepted),
 --       * its estado is 'ACTIVA',
---       * its user is the doctor of the trip (viaje.id_doctor).
+--       * its user is a DOCTOR (usuario.tipo_usuario = 'DOCTOR'): any doctor
+--         may open the box, not only the trip's doctor (viaje.id_doctor);
+--         the reason says which one it was.
 --     Otherwise it is DENEGADO with the reason in "motivo".
 --     Every read is saved in registro_acceso (denied ones too) and the new
 --     row is returned with the card owner (NULLs if the card is unknown).
@@ -407,16 +409,18 @@ BEGIN
     DECLARE v_card_id     INT DEFAULT NULL;
     DECLARE v_card_status VARCHAR(20) DEFAULT NULL;
     DECLARE v_card_user   INT DEFAULT NULL;
+    DECLARE v_user_type   VARCHAR(30) DEFAULT NULL;
     DECLARE v_doctor_id   INT DEFAULT NULL;
     DECLARE v_result      VARCHAR(20);
     DECLARE v_reason      VARCHAR(100);
     DECLARE v_access_id   INT;
 
     -- Card (0 rows leaves the variables in NULL)
-    SELECT id_tarjeta, estado, id_usuario
-      INTO v_card_id, v_card_status, v_card_user
-    FROM tarjeta_rfid
-    WHERE uid_hash IN (p_uid, SHA2(p_uid, 256))
+    SELECT t.id_tarjeta, t.estado, t.id_usuario, u.tipo_usuario
+      INTO v_card_id, v_card_status, v_card_user, v_user_type
+    FROM tarjeta_rfid t
+    JOIN usuario u ON u.id_usuario = t.id_usuario
+    WHERE t.uid_hash IN (p_uid, SHA2(p_uid, 256))
     LIMIT 1;
 
     -- Doctor of the trip
@@ -428,10 +432,12 @@ BEGIN
         SET v_result = 'DENEGADO', v_reason = 'Tarjeta no registrada';
     ELSEIF v_card_status <> 'ACTIVA' THEN
         SET v_result = 'DENEGADO', v_reason = CONCAT('Tarjeta ', v_card_status);
-    ELSEIF v_doctor_id IS NULL OR v_card_user <> v_doctor_id THEN
-        SET v_result = 'DENEGADO', v_reason = 'La tarjeta no es del doctor del viaje';
-    ELSE
+    ELSEIF v_user_type <> 'DOCTOR' THEN
+        SET v_result = 'DENEGADO', v_reason = 'La tarjeta no es de un doctor';
+    ELSEIF v_card_user = v_doctor_id THEN
         SET v_result = 'PERMITIDO', v_reason = 'Tarjeta del doctor del viaje';
+    ELSE
+        SET v_result = 'PERMITIDO', v_reason = 'Tarjeta de otro doctor';
     END IF;
 
     INSERT INTO registro_acceso (uid_detectado_hash, fecha_hora, resultado, motivo, id_viaje, id_tarjeta)

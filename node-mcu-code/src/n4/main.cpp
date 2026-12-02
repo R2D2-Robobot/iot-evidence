@@ -50,7 +50,7 @@ const char* API_BASE_URL  = "http://10.14.255.113:5000";
 #define MUX_B_PIN     D3      // pata 9 (B) del SN74HC4852
 #define ACEL_PIN      A0      // pata 13 (X comun) del SN74HC4852
 #define BOTON_PIN     D2      // la otra pata del boton va a GND
-#define LED_PIN       D1      // LED verde de acceso (con resistencia de 330)
+#define LED_PIN       D1      // Lnerate Copilot summaryED verde de acceso (con resistencia de 330)
 
 // Canales del multiplexor (B A)
 #define CANAL_X  0   // B=0 A=0 -> eje X
@@ -282,8 +282,7 @@ void revisarAcelerometro() {
 }
 
 
-// ---------------- RFID ----------------
-
+// ---------------- RFID ----------------w
 // Convierte el UID de la tarjeta a texto, por ejemplo "79 24 32 A5"
 String leerUid() {
   String uid = "";

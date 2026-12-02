@@ -69,11 +69,11 @@ public class LecturaServiceTests
     }
 
     [Theory]
-    [InlineData("TEMPERATURA", 5, "NORMAL")]
-    [InlineData("TEMPERATURA", 2, "NORMAL")]
-    [InlineData("TEMPERATURA", 8, "NORMAL")]
-    [InlineData("TEMPERATURA", 1.9, "ALERTA")]
-    [InlineData("TEMPERATURA", 8.1, "ALERTA")]
+    [InlineData("TEMPERATURA", 24, "NORMAL")]
+    [InlineData("TEMPERATURA", 18, "NORMAL")]
+    [InlineData("TEMPERATURA", 30, "NORMAL")]
+    [InlineData("TEMPERATURA", 17.9, "ALERTA")]
+    [InlineData("TEMPERATURA", 30.1, "ALERTA")]
     [InlineData("HUMEDAD", 65.5, "NORMAL")]
     [InlineData("VOLTAJE", 4.98, "NORMAL")]
     [InlineData("CORRIENTE", -120, "NORMAL")]

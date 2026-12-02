@@ -1,9 +1,20 @@
 /*
-  Nodo N1 - Punto A de la caja (NodeMCU ESP8266)
-  - DHT11 (temperatura y humedad), ACS712-05B (corriente del ventilador) en A0
-  - Ventilador controlado por D6, LED RGB en D7/D8/D4
+  Nodo N1 - Ventilador de la caja (NodeMCU ESP8266)
+  - DHT11 (temperatura y humedad) en D5, ACS712-05B (corriente del ventilador) en A0
+  - Ventilador (rele) en D6, LED RGB en D7 (rojo), D8 (verde), D4 (azul)
   - Envia TEMPERATURA, HUMEDAD y CORRIENTE a la API y los eventos
     TEMPERATURA_ALTA, TEMPERATURA_BAJA, TEMPERATURA_NORMALIZADA, HUMEDAD_ALTA
+
+  El ventilador decide con el PROMEDIO DE LA CAJA que calcula la base de datos:
+    GET /api/nodos/{mac}/temperatura -> datos.temperaturaPromedio
+    = promedio de la ultima lectura (de los ultimos 5 min) de cada sensor de
+      TEMPERATURA del viaje (hoy el DHT11 de N1 y el de N2).
+  N1 manda primero su propia lectura y despues pide el promedio, para que incluya la suya.
+  Si no hay WiFi, la API no responde o no hay lecturas recientes, usa solo su DHT11
+  (3 lecturas seguidas, como antes).
+
+  Umbrales de prueba a temperatura ambiente (18-30 C). La API usa los mismos en
+  appsettings.json -> ReglasNegocio -> TemperaturaMinima / TemperaturaMaxima.
 
   Uso:
     pio run -e N1 -t upload
@@ -26,8 +37,8 @@ const char* API_BASE_URL  = "http://10.14.255.113:5000";
 #define HTTP_TIMEOUT_MS     4000
 
 // Ponlo en false si todavia no conectas el cable D0 -> RST.
-// En false, el nodo espera 60 s y se reinicia en lugar de dormir.
-const bool USAR_DEEP_SLEEP = true;
+// En false, el nodo espera 20 s entre mediciones en lugar de dormir.
+const bool USAR_DEEP_SLEEP = false;   // false = mide cada 20 s sin dormir ni reiniciar
 
 // ---------------- Pines del nodo N1 ----------------
 #define DHT_PIN        D5
@@ -36,26 +47,24 @@ const bool USAR_DEEP_SLEEP = true;
 #define RELE_PIN       D6      // rele del ventilador
 #define LED_ROJO_PIN   D7
 #define LED_VERDE_PIN  D8
-#define LED_AZUL_PIN   D4      // PENDIENTE de hardware: mover a D2 (ver PENDIENTES_HARDWARE.md)
+#define LED_AZUL_PIN   D4
 
-// ---------------- Umbrales (Tarea 3.2) ----------------
-#define TEMP_MIN            2.0    // abajo de esto: critica baja
-#define TEMP_NORMAL_MIN     4.0    // zona normal: 4 <= T < 6
-#define TEMP_NORMAL_MAX     6.0    // desde 6 empieza la advertencia
-#define TEMP_MAX            8.0    // arriba de esto: critica alta (ventilador)
-#define HISTERESIS          1.0    // el ventilador se apaga hasta bajar de 7 C
+// ---------------- Umbrales de temperatura ----------------
+// Deben coincidir con TemperaturaMinima (18) y TemperaturaMaxima (30) de la API.
+#define TEMP_MIN            18.0   // abajo de esto: critica baja
+#define TEMP_NORMAL_MIN     22.0   // zona normal: 22 <= T < 26
+#define TEMP_NORMAL_MAX     26.0   // desde 26 empieza la advertencia
+#define TEMP_MAX            30.0   // arriba de esto: critica alta (ventilador)
+#define HISTERESIS          1.0    // el ventilador se apaga hasta bajar de 29 C
 #define HUMEDAD_MAX         65.0
-#define LECTURAS_CONFIRMAR  3      // lecturas seguidas para confirmar un cambio
+#define LECTURAS_CONFIRMAR  3      // lecturas locales seguidas para confirmar un cambio (sin API)
+#define CONSULTAS_APAGAR    2      // promedios de la base seguidos abajo de 29 C para apagar
+#define VENTILANDO_ENVIO_S  10     // mientras ventila: cada cuanto manda lecturas y pide el promedio
 
 // ---------------- ACS712 ----------------
 // Sensibilidad segun el chip: 05B = 0.185, 20A = 0.100, 30A = 0.066 (V/A)
 #define ACS_SENSIBILIDAD  0.185
-// Escala completa de A0 en la NodeMCU: tiene un divisor 220k/100k en la placa,
-// asi que analogRead() = 1024 equivale a unos 3.2 V (no 3.3 V).
-#define ADC_ESCALA_V      3.2
-// Lectura de A0 con 0 A. Se mide en cada arranque con el ventilador apagado
-// (calibrarCorriente), porque el cero real del ACS712 depende de su alimentacion.
-float acsCeroAdc = 512;
+#define ACS_CERO          2.5     // voltaje de salida con 0 A
 
 // Si tu rele se activa con LOW, cambia esto a false
 const bool RELE_ACTIVO_HIGH = true;
@@ -65,6 +74,14 @@ enum Zona { NORMAL, ADVERTENCIA, CRITICA_BAJA, CRITICA_ALTA };
 DHT dht(DHT_PIN, DHT_TIPO);
 String macNodo;
 bool conectado = false;
+
+// Promedio de la caja que devolvio la API en la ultima consulta
+struct PromedioCaja {
+  bool valido = false;      // false: sin WiFi, sin respuesta o sin lecturas recientes
+  float temperatura = NAN;
+  int sensores = 0;
+  String detalle;           // por ejemplo "N1=24.0, N2=25.0"
+};
 
 
 // ---------------- Actuadores ----------------
@@ -116,35 +133,26 @@ const char* nombreZona(Zona zona) {
   return "CRITICA ALTA";
 }
 
-// Promedia varias lecturas de A0 porque la senal del ACS712 tiene ruido
-float leerAdcPromedio(int muestras) {
+// Promedia varias lecturas del ACS712 porque la senal tiene ruido
+float leerCorrienteMa() {
   long suma = 0;
-  for (int i = 0; i < muestras; i++) {
+  for (int i = 0; i < 20; i++) {
     suma += analogRead(CORRIENTE_PIN);
     delay(2);
   }
-  return suma / (float)muestras;
-}
-
-// Mide el cero del ACS712. Llamar con el ventilador APAGADO.
-void calibrarCorriente() {
-  delay(100);   // deja que el ventilador se detenga
-  acsCeroAdc = leerAdcPromedio(50);
-  Serial.printf("ACS712: cero en %.1f (ADC)\n", acsCeroAdc);
-}
-
-// Corriente en mA como diferencia contra el cero calibrado.
-// Resolucion: unos 17 mA por escalon del ADC (3.2 V / 1024 / 0.185 V/A).
-float leerCorrienteMa() {
-  float delta = leerAdcPromedio(20) - acsCeroAdc;
-  return delta * (ADC_ESCALA_V / 1024.0) / ACS_SENSIBILIDAD * 1000.0;
+  float lectura = suma / 20.0;
+  float voltaje = lectura * 3.3 / 1023.0;
+  float corriente = (voltaje - ACS_CERO) / ACS_SENSIBILIDAD;
+  return corriente * 1000.0;
 }
 
 
 // ---------------- API ----------------
 
-// Envia el JSON por POST. Devuelve true si la API respondio 2xx.
-bool enviarJson(const char* ruta, JsonDocument& doc) {
+// Hace la peticion: POST si cuerpoJson no es nullptr, GET si es nullptr.
+// Si respuesta no es nullptr, guarda el JSON que contesto la API ({ exito, mensaje, datos }).
+// Devuelve true si la API respondio 2xx.
+bool pedirApi(const String& ruta, JsonDocument* cuerpoJson, JsonDocument* respuesta) {
   if (WiFi.status() != WL_CONNECTED) {
     Serial.println("WiFi desconectado: no se envia.");
     return false;
@@ -159,23 +167,37 @@ bool enviarJson(const char* ruta, JsonDocument& doc) {
     return false;
   }
   http.setTimeout(HTTP_TIMEOUT_MS);
-  http.addHeader("Content-Type", "application/json");
 
-  String cuerpo;
-  serializeJson(doc, cuerpo);
-  Serial.printf("\nPOST %s\n%s\n", ruta, cuerpo.c_str());
+  int codigo;
+  if (cuerpoJson != nullptr) {
+    String cuerpo;
+    serializeJson(*cuerpoJson, cuerpo);
+    Serial.printf("\nPOST %s\n%s\n", ruta.c_str(), cuerpo.c_str());
+    http.addHeader("Content-Type", "application/json");
+    codigo = http.POST(cuerpo);
+  } else {
+    Serial.printf("\nGET %s\n", ruta.c_str());
+    codigo = http.GET();
+  }
 
-  int codigo = http.POST(cuerpo);
   bool ok = codigo >= 200 && codigo < 300;
-
   if (codigo > 0) {
-    Serial.printf("HTTP %d: %s\n", codigo, http.getString().c_str());
+    String texto = http.getString();
+    Serial.printf("HTTP %d: %s\n", codigo, texto.c_str());
+    if (respuesta != nullptr && deserializeJson(*respuesta, texto)) {
+      Serial.println("La respuesta no es JSON valido.");
+      ok = false;
+    }
   } else {
     Serial.printf("Error HTTP: %s\n", http.errorToString(codigo).c_str());
   }
 
   http.end();
   return ok;
+}
+
+bool enviarJson(const char* ruta, JsonDocument& doc) {
+  return pedirApi(ruta, &doc, nullptr);
 }
 
 // tipoSensor: "TEMPERATURA", "HUMEDAD" o "CORRIENTE" (deben coincidir con sensor.tipo_sensor)
@@ -201,6 +223,33 @@ bool enviarEvento(const char* tipoEvento, const char* accion, const char* actuad
   return enviarJson("/api/eventos", doc);
 }
 
+// GET /api/nodos/{mac}/temperatura: promedio de la ultima lectura de cada sensor
+// de temperatura del viaje (calculado en MySQL con sp_temperature_status_by_trip).
+PromedioCaja consultarPromedioCaja() {
+  PromedioCaja p;
+  if (!conectado) return p;
+
+  JsonDocument respuesta;
+  if (!pedirApi("/api/nodos/" + macNodo + "/temperatura", nullptr, &respuesta)) {
+    Serial.println("Sin promedio de la base: se usa el DHT11 de N1.");
+    return p;
+  }
+
+  JsonObject datos = respuesta["datos"];
+  p.sensores = datos["sensoresConDatos"] | 0;
+  if (p.sensores <= 0 || datos["temperaturaPromedio"].isNull()) {
+    Serial.println("La base no tiene lecturas recientes de temperatura: se usa el DHT11 de N1.");
+    return p;
+  }
+
+  p.valido = true;
+  p.temperatura = datos["temperaturaPromedio"].as<float>();
+  p.detalle = datos["detalle"] | "";
+  Serial.printf("Promedio de la caja: %.2f C con %d sensores (%s)\n",
+                p.temperatura, p.sensores, p.detalle.c_str());
+  return p;
+}
+
 bool conectarWifi() {
   WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
   Serial.print("Conectando a WiFi");
@@ -222,85 +271,89 @@ bool conectarWifi() {
 
 void enviarLecturas(float temperatura, float humedad, float corrienteMa) {
   if (!conectado) return;
-  enviarLectura("TEMPERATURA", temperatura);
+  if (!isnan(temperatura)) enviarLectura("TEMPERATURA", temperatura);
   if (!isnan(humedad)) enviarLectura("HUMEDAD", humedad);
   enviarLectura("CORRIENTE", corrienteMa);
 }
 
 
 // ---------------- Ventilacion ----------------
-// El nodo se queda despierto mientras el ventilador este encendido.
-// Mide la temperatura cada 2 s, la corriente cada 5 s y la humedad cada 10 s.
-// Apaga el ventilador cuando hay 3 lecturas seguidas abajo de 7 C (8 - 1 de histeresis).
+// El nodo se queda ventilando mientras el promedio de la caja siga alto.
+// Mide su DHT11 cada 2 s; cada 10 s manda sus lecturas y pide el promedio a la base.
+// Se apaga con CONSULTAS_APAGAR promedios seguidos <= 29 C (30 - 1 de histeresis).
+// Si la API no responde, se apaga con 3 lecturas locales seguidas <= 29 C (como antes).
 void ventilar() {
   ventilador(true);
   ledColor(true, false, false);
 
-  int lecturasFrias = 0;
+  int lecturasFrias = 0;    // lecturas locales seguidas <= 29 C
+  int consultasFrias = 0;   // promedios de la base seguidos <= 29 C
+  bool usandoBase = false;  // la ultima consulta a la base respondio con un promedio
   int segundos = 0;
   float humedad = dht.readHumidity();
   float corrienteMa = leerCorrienteMa();
+  float ultimoPromedio = NAN;
 
-  while (lecturasFrias < LECTURAS_CONFIRMAR) {
+  while (true) {
     delay(2000);
     segundos += 2;
 
     float t = dht.readTemperature();
-    if (isnan(t)) {
-      Serial.println("DHT11: lectura fallida, se ignora.");
-      continue;
-    }
-
     if (segundos % 10 == 0) humedad = dht.readHumidity();
     if (segundos % 6 == 0) corrienteMa = leerCorrienteMa();   // aprox. cada 5 s
 
-    Serial.printf("Ventilando... T=%.1f C  H=%.1f %%  I=%.0f mA\n", t, humedad, corrienteMa);
-
-    if (t <= TEMP_MAX - HISTERESIS) {
-      lecturasFrias++;
+    if (isnan(t)) {
+      Serial.println("DHT11: lectura fallida, se ignora.");
     } else {
-      lecturasFrias = 0;
+      Serial.printf("Ventilando... T(N1)=%.1f C  H=%.1f %%  I=%.0f mA\n", t, humedad, corrienteMa);
+      lecturasFrias = (t <= TEMP_MAX - HISTERESIS) ? lecturasFrias + 1 : 0;
     }
 
-    if (segundos % 10 == 0) {
+    if (segundos % VENTILANDO_ENVIO_S == 0) {
+      if (!conectado) conectado = (WiFi.status() == WL_CONNECTED);
       enviarLecturas(t, humedad, corrienteMa);
+      PromedioCaja p = consultarPromedioCaja();
+      usandoBase = p.valido;
+      if (p.valido) {
+        ultimoPromedio = p.temperatura;
+        consultasFrias = (p.temperatura <= TEMP_MAX - HISTERESIS) ? consultasFrias + 1 : 0;
+      }
     }
+
+    if (usandoBase && consultasFrias >= CONSULTAS_APAGAR) break;
+    if (!usandoBase && lecturasFrias >= LECTURAS_CONFIRMAR) break;
   }
 
   ventilador(false);
   if (conectado) {
-    enviarEvento("TEMPERATURA_NORMALIZADA", "APAGAR", "VENTILADOR",
-                 "Ventilador apagado, la temperatura bajo de 7 C", "3 lecturas seguidas abajo de 7 C");
+    char descripcion[100];
+    char motivo[100];
+    if (usandoBase) {
+      snprintf(descripcion, sizeof(descripcion),
+               "Ventilador apagado, promedio de la caja %.1f C", ultimoPromedio);
+      snprintf(motivo, sizeof(motivo), "%d promedios seguidos abajo de %.0f C",
+               CONSULTAS_APAGAR, TEMP_MAX - HISTERESIS);
+    } else {
+      snprintf(descripcion, sizeof(descripcion),
+               "Ventilador apagado, la temperatura de N1 bajo de %.0f C", TEMP_MAX - HISTERESIS);
+      snprintf(motivo, sizeof(motivo), "%d lecturas seguidas de N1 abajo de %.0f C (sin API)",
+               LECTURAS_CONFIRMAR, TEMP_MAX - HISTERESIS);
+    }
+    enviarEvento("TEMPERATURA_NORMALIZADA", "APAGAR", "VENTILADOR", descripcion, motivo);
   }
 }
 
 
 // ---------------- Programa principal ----------------
 
-void setup() {
-  pinMode(RELE_PIN, OUTPUT);
-  pinMode(LED_ROJO_PIN, OUTPUT);
-  pinMode(LED_VERDE_PIN, OUTPUT);
-  pinMode(LED_AZUL_PIN, OUTPUT);
-  ventilador(false);
-  ledApagar();
-
-  Serial.begin(115200);
-  Serial.println();
-  uint32_t razonReset = ESP.getResetInfoPtr()->reason;
-  Serial.printf("Despertando. Razon de reset: %s (%u)\n", ESP.getResetReason().c_str(), razonReset);
-  bool arranque = (razonReset == REASON_DEFAULT_RST || razonReset == REASON_EXT_SYS_RST);
-
-  calibrarCorriente();   // con el ventilador apagado, antes de cualquier lectura de corriente
-
-  dht.begin();
-  delay(2000);   // el DHT11 necesita un momento despues de encender
-
-  // 1. Tres lecturas de temperatura, una cada 2 s, para confirmar la zona
+// Un ciclo completo: medir, mandar a la API, pedir el promedio de la caja,
+// decidir la zona, prender el LED y ventilar si hace falta.
+void cicloMedicion(bool arranque) {
+  // 1. Tres lecturas del DHT11 de N1, una cada 2 s
   float suma = 0;
   int validas = 0;
-  int arriba = 0;   // lecturas > 8 C
-  int abajo = 0;    // lecturas < 2 C
+  int arriba = 0;   // lecturas > 30 C
+  int abajo = 0;    // lecturas < 18 C
 
   for (int i = 0; i < LECTURAS_CONFIRMAR; i++) {
     float t = dht.readTemperature();
@@ -319,49 +372,76 @@ void setup() {
   float humedad = dht.readHumidity();
   float corrienteMa = leerCorrienteMa();
 
-  // 2. Decidir la zona
-  Zona zona = NORMAL;
-  float temperatura = NAN;
+  // 2. Zona local (respaldo si no hay API), con 3 lecturas seguidas para lo critico
+  Zona zonaLocal = NORMAL;
+  float temperaturaN1 = NAN;
   if (validas > 0) {
-    temperatura = suma / validas;
+    temperaturaN1 = suma / validas;
     if (arriba == LECTURAS_CONFIRMAR) {
-      zona = CRITICA_ALTA;
+      zonaLocal = CRITICA_ALTA;
     } else if (abajo == LECTURAS_CONFIRMAR) {
-      zona = CRITICA_BAJA;
+      zonaLocal = CRITICA_BAJA;
     } else {
-      zona = zonaDe(temperatura);
-      if (zona == CRITICA_ALTA || zona == CRITICA_BAJA) zona = ADVERTENCIA;  // aun no confirmada
+      zonaLocal = zonaDe(temperaturaN1);
+      if (zonaLocal == CRITICA_ALTA || zonaLocal == CRITICA_BAJA) zonaLocal = ADVERTENCIA;  // aun no confirmada
     }
-    Serial.printf("Promedio: T=%.1f C  H=%.1f %%  I=%.0f mA  Zona: %s\n",
-                  temperatura, humedad, corrienteMa, nombreZona(zona));
+    Serial.printf("N1: T=%.1f C  H=%.1f %%  I=%.0f mA  Zona local: %s\n",
+                  temperaturaN1, humedad, corrienteMa, nombreZona(zonaLocal));
+    ledSegunZona(zonaLocal);   // alarma local inmediata (antes del WiFi)
   } else {
     Serial.println("No hubo lecturas validas del DHT11.");
   }
 
-  // 3. Alarma local inmediata (antes del WiFi)
-  if (validas > 0) ledSegunZona(zona);
-
-  // 4. Envio a la API
-  WiFi.mode(WIFI_STA);
-  macNodo = WiFi.macAddress();
-  Serial.printf("MAC del nodo: %s\n", macNodo.c_str());
-  conectado = conectarWifi();
+  // 3. Envio a la API (si se perdio el WiFi, se vuelve a conectar)
+  conectado = (WiFi.status() == WL_CONNECTED);
+  if (!conectado) conectado = conectarWifi();
 
   if (conectado) {
     if (arranque) {
       enviarEvento("NODO_INICIADO", nullptr, nullptr, "Nodo N1 encendido y conectado a WiFi", nullptr);
     }
-
     if (validas > 0) {
-      enviarLecturas(temperatura, humedad, corrienteMa);
+      enviarLecturas(temperaturaN1, humedad, corrienteMa);
     }
+  }
 
-    if (zona == CRITICA_ALTA) {
-      enviarEvento("TEMPERATURA_ALTA", "ENCENDER", "VENTILADOR",
-                   "Temperatura arriba de 8 C dentro de la caja", "3 lecturas seguidas arriba de 8 C");
-    } else if (zona == CRITICA_BAJA) {
-      enviarEvento("TEMPERATURA_BAJA", "ENCENDER", "LED",
-                   "Temperatura abajo de 2 C dentro de la caja", "3 lecturas seguidas abajo de 2 C");
+  // 4. Decidir con el promedio de la caja (ya incluye la lectura que se acaba de mandar)
+  PromedioCaja p = consultarPromedioCaja();
+  Zona zona;
+  bool hayDatos;
+  if (p.valido) {
+    zona = zonaDe(p.temperatura);
+    hayDatos = true;
+    Serial.printf("Decision con el PROMEDIO DE LA CAJA: %.2f C -> %s\n", p.temperatura, nombreZona(zona));
+  } else {
+    zona = zonaLocal;
+    hayDatos = validas > 0;
+    Serial.printf("Decision con el DHT11 de N1 (respaldo): %s\n", hayDatos ? nombreZona(zona) : "sin datos");
+  }
+  if (hayDatos) ledSegunZona(zona);
+
+  // 5. Eventos
+  if (conectado && hayDatos) {
+    char descripcion[200];
+    char motivo[100];
+    if (zona == CRITICA_ALTA || zona == CRITICA_BAJA) {
+      bool alta = zona == CRITICA_ALTA;
+      if (p.valido) {
+        snprintf(descripcion, sizeof(descripcion), "Promedio de la caja %.1f C (%s)",
+                 p.temperatura, p.detalle.c_str());
+        snprintf(motivo, sizeof(motivo), "Promedio de %d sensores %s de %.0f C",
+                 p.sensores, alta ? "arriba" : "abajo", alta ? TEMP_MAX : TEMP_MIN);
+      } else {
+        snprintf(descripcion, sizeof(descripcion), "Temperatura de N1 %.1f C (sin promedio de la base)",
+                 temperaturaN1);
+        snprintf(motivo, sizeof(motivo), "3 lecturas seguidas de N1 %s de %.0f C",
+                 alta ? "arriba" : "abajo", alta ? TEMP_MAX : TEMP_MIN);
+      }
+      if (alta) {
+        enviarEvento("TEMPERATURA_ALTA", "ENCENDER", "VENTILADOR", descripcion, motivo);
+      } else {
+        enviarEvento("TEMPERATURA_BAJA", "ENCENDER", "LED", descripcion, motivo);
+      }
     }
 
     if (!isnan(humedad) && humedad > HUMEDAD_MAX) {
@@ -369,30 +449,56 @@ void setup() {
     }
   }
 
-  // 5. Si hace demasiado calor, se queda despierto ventilando
-  if (zona == CRITICA_ALTA) {
+  // 6. Si la caja esta demasiado caliente, se queda ventilando hasta que baje
+  if (hayDatos && zona == CRITICA_ALTA) {
     ventilar();
-  } else {
-    delay(3000);   // deja ver el color del LED un momento
-  }
-
-  // 6. Dormir hasta el siguiente ciclo
-  ventilador(false);
-  ledApagar();
-  WiFi.disconnect(true);
-  WiFi.mode(WIFI_OFF);
-
-  if (USAR_DEEP_SLEEP) {
-    Serial.println("Entrando en deep sleep 60 s...");
-    Serial.flush();
-    ESP.deepSleep(SLEEP_DURATION_US);
-  } else {
-    Serial.println("Modo prueba: esperando 60 s y reiniciando...");
-    delay(60000);
-    ESP.restart();
+    ledSegunZona(ADVERTENCIA);   // ya bajo de 29 C: queda en amarillo
   }
 }
 
+void setup() {
+  pinMode(RELE_PIN, OUTPUT);
+  pinMode(LED_ROJO_PIN, OUTPUT);
+  pinMode(LED_VERDE_PIN, OUTPUT);
+  pinMode(LED_AZUL_PIN, OUTPUT);
+  ventilador(false);
+  ledApagar();
+
+  Serial.begin(115200);
+  Serial.println();
+  uint32_t razonReset = ESP.getResetInfoPtr()->reason;
+  Serial.printf("Despertando. Razon de reset: %s (%u)\n", ESP.getResetReason().c_str(), razonReset);
+  bool arranque = (razonReset == REASON_DEFAULT_RST || razonReset == REASON_EXT_SYS_RST);
+
+  dht.begin();
+  delay(2000);   // el DHT11 necesita un momento despues de encender
+
+  WiFi.mode(WIFI_STA);
+  WiFi.setAutoReconnect(true);
+  macNodo = WiFi.macAddress();
+  Serial.printf("MAC del nodo: %s\n", macNodo.c_str());
+
+  cicloMedicion(arranque);
+
+  if (USAR_DEEP_SLEEP) {
+    delay(3000);   // deja ver el color del LED un momento
+    ventilador(false);
+    ledApagar();
+    WiFi.disconnect(true);
+    WiFi.mode(WIFI_OFF);
+    Serial.println("Entrando en deep sleep 60 s...");
+    Serial.flush();
+    ESP.deepSleep(SLEEP_DURATION_US);
+  }
+
+  Serial.println("Siguiente medicion en 20 s. El LED se queda con el color de la zona.");
+}
+
 void loop() {
-  // Vacio: el ESP8266 se reinicia al despertar del deep sleep y vuelve a setup().
+  // Solo llega aqui si USAR_DEEP_SLEEP es false:
+  // espera 20 s y vuelve a medir, sin dormir ni reiniciar.
+  delay(20000);
+  Serial.println("\n--- Nueva medicion ---");
+  cicloMedicion(false);
+  Serial.println("Siguiente medicion en 20 s.");
 }

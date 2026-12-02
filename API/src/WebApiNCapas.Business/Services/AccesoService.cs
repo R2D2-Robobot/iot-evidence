@@ -11,7 +11,7 @@ using WebApiNCapas.Entities.Dtos;
 namespace WebApiNCapas.Business.Services;
 
 /// <summary>
-/// Implementación de IAccesoService. La regla de autorización (tarjeta ACTIVA del doctor del viaje)
+/// Implementación de IAccesoService. La regla de autorización (tarjeta ACTIVA de un usuario DOCTOR)
 /// y la duración de isAuthorizedAccess se resuelven en SQL (sp_access_register y
 /// sp_access_status_by_trip), con la hora del servidor de MySQL.
 /// isAuthorizedAccess no se guarda en memoria: sale de registro_acceso, así que sobrevive a

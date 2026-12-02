@@ -50,7 +50,7 @@ public class NodoServiceTests
 
         Assert.True(r.Exito, r.Mensaje);
         Assert.Equal("ALTA", r.Datos!.Problema);
-        Assert.Equal((5, 2m, 8m, 5), db.ConsultaTemperatura);   // viaje EN_CURSO y valores por defecto de appsettings
+        Assert.Equal((5, 18m, 30m, 5), db.ConsultaTemperatura);   // viaje EN_CURSO y valores por defecto de appsettings
     }
 
     [Fact]
