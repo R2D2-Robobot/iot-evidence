@@ -97,6 +97,7 @@ public class EventoServiceTests
     [InlineData("ALARMA_PESO", "ENCENDER", "LED", "ENCENDIDO")]
     [InlineData("APERTURA_AUTORIZADA", null, null, null)]
     [InlineData("APERTURA_NO_AUTORIZADA", "ENCENDER", "LED", "ENCENDIDO")]
+    [InlineData("GOLPE_DETECTADO", null, null, null)]
     public async Task EventosDeLosNodos_SeRegistran(string tipo, string? accion, string? actuador, string? estadoEsperado)
     {
         var db = BaseDatosFalsa.EscenarioCompleto();

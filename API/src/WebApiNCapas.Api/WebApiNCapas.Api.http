@@ -15,7 +15,7 @@
 ### Eventos: NODO_INICIADO, MOVIMIENTO_DETECTADO, CAJA_ABIERTA, ALARMA_APAGADA,
 ###          TEMPERATURA_ALTA, TEMPERATURA_BAJA, TEMPERATURA_NORMALIZADA, HUMEDAD_ALTA (N1),
 ###          PESO_NORMAL, PESO_BAJO, ALARMA_PESO (N3),
-###          APERTURA_AUTORIZADA, APERTURA_NO_AUTORIZADA (N5)
+###          APERTURA_AUTORIZADA, APERTURA_NO_AUTORIZADA (N4/N5), GOLPE_DETECTADO (N4)
 ### Acceso con tarjeta: N4 -> POST /api/accesos; N5 -> GET /api/nodos/{mac}/acceso (isAuthorizedAccess, 60 s)
 ### 3. dotnet run --project src/WebApiNCapas.Api
 ### ===============================================================
