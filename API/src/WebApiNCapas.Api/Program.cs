@@ -19,6 +19,7 @@ builder.Services.AddScoped<INodoRepository, NodoRepository>();
 builder.Services.AddScoped<IActuadorRepository, ActuadorRepository>();
 builder.Services.AddScoped<ILecturaRepository, LecturaRepository>();
 builder.Services.AddScoped<IEventoRepository, EventoRepository>();
+builder.Services.AddScoped<IAccesoRepository, AccesoRepository>();
 
 // 3. Servicios con Reglas de Negocio (Capa Business)
 //    Las reglas configurables se leen de la sección "ReglasNegocio" de appsettings.json
@@ -28,6 +29,7 @@ builder.Services.AddScoped<IContextoNodoResolver, ContextoNodoResolver>();
 builder.Services.AddScoped<ILecturaService, LecturaService>();
 builder.Services.AddScoped<IEventoService, EventoService>();
 builder.Services.AddScoped<INodoService, NodoService>();
+builder.Services.AddScoped<IAccesoService, AccesoService>();
 
 // 4. Controladores y Documentación OpenAPI
 builder.Services.AddControllers();

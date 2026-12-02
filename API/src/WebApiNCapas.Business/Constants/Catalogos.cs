@@ -49,12 +49,14 @@ public static class Catalogos
         public const string PesoNormal = "PESO_NORMAL";                           // N3: la caja tiene su carga completa
         public const string PesoBajo = "PESO_BAJO";                               // N3: posible retiro de medicamentos
         public const string AlarmaPeso = "ALARMA_PESO";                           // N3: peso por debajo del límite crítico
+        public const string AperturaAutorizada = "APERTURA_AUTORIZADA";           // N5: caja abierta con isAuthorizedAccess = true
+        public const string AperturaNoAutorizada = "APERTURA_NO_AUTORIZADA";      // N5: caja abierta sin tarjeta autorizada (LED rojo)
 
         public static readonly HashSet<string> Todos = new(Comparador)
         {
             NodoIniciado, MovimientoDetectado, CajaAbierta, AlarmaApagada,
             TemperaturaAlta, TemperaturaBaja, TemperaturaNormalizada, HumedadAlta,
-            PesoNormal, PesoBajo, AlarmaPeso
+            PesoNormal, PesoBajo, AlarmaPeso, AperturaAutorizada, AperturaNoAutorizada
         };
     }
 

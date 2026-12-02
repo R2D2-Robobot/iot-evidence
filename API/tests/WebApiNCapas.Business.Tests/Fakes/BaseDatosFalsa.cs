@@ -26,6 +26,18 @@ public class BaseDatosFalsa
     /// <summary>Parámetros con los que se llamó la rutina de temperatura (null si no se llamó).</summary>
     public (int IdViaje, decimal Minimo, decimal Maximo, int VigenciaMinutos)? ConsultaTemperatura { get; set; }
 
+    /// <summary>Resultado que devuelve la rutina sp_access_register simulada (PERMITIDO por defecto).</summary>
+    public AccesoRegistradoDto AccesoRegistrado { get; set; } = new() { IdAcceso = 1, Resultado = "PERMITIDO", IdViaje = 5 };
+
+    /// <summary>Parámetros con los que se llamó sp_access_register (null si no se llamó).</summary>
+    public (int IdViaje, string Uid)? ConsultaRegistroAcceso { get; set; }
+
+    /// <summary>Lo que devuelve la rutina sp_access_status_by_trip simulada.</summary>
+    public EstadoAccesoDto EstadoAcceso { get; set; } = new() { IdViaje = 5 };
+
+    /// <summary>Parámetros con los que se llamó sp_access_status_by_trip (null si no se llamó).</summary>
+    public (int IdViaje, int VigenciaSegundos)? ConsultaEstadoAcceso { get; set; }
+
     /// <summary>true = simula que MySQL no responde (cada repositorio lanza BaseDatosNoDisponible).</summary>
     public bool Caida { get; set; }
 

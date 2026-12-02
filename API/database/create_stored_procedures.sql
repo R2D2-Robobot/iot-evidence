@@ -39,6 +39,9 @@
 --    13. sp_event_list_by_trip
 --   TEMPERATURE
 --    14. sp_temperature_status_by_trip
+--   ACCESS (RFID/NFC card)
+--    15. sp_access_register
+--    16. sp_access_status_by_trip
 -- ===================================================================
 
 USE iot_cadena_frio;
@@ -378,6 +381,102 @@ BEGIN
         p_trip_id                             AS id_viaje
     FROM latest
     WHERE rn = 1;
+END $$
+
+
+-- ===================================================================
+-- ACCESS (RFID/NFC card)
+-- ===================================================================
+
+-- 15. Register a card read and decide if it may open the box.
+--     The card is allowed (PERMITIDO) when:
+--       * it exists in tarjeta_rfid (uid_hash may hold the plain UID or its
+--         SHA-256, both are accepted),
+--       * its estado is 'ACTIVA',
+--       * its user is the doctor of the trip (viaje.id_doctor).
+--     Otherwise it is DENEGADO with the reason in "motivo".
+--     Every read is saved in registro_acceso (denied ones too) and the new
+--     row is returned with the card owner (NULLs if the card is unknown).
+--     p_uid must arrive normalized: uppercase hex, no spaces (e.g. 792432A5).
+DROP PROCEDURE IF EXISTS sp_access_register $$
+CREATE PROCEDURE sp_access_register(
+    IN p_trip_id INT,
+    IN p_uid     VARCHAR(64)
+)
+BEGIN
+    DECLARE v_card_id     INT DEFAULT NULL;
+    DECLARE v_card_status VARCHAR(20) DEFAULT NULL;
+    DECLARE v_card_user   INT DEFAULT NULL;
+    DECLARE v_doctor_id   INT DEFAULT NULL;
+    DECLARE v_result      VARCHAR(20);
+    DECLARE v_reason      VARCHAR(100);
+    DECLARE v_access_id   INT;
+
+    -- Card (0 rows leaves the variables in NULL)
+    SELECT id_tarjeta, estado, id_usuario
+      INTO v_card_id, v_card_status, v_card_user
+    FROM tarjeta_rfid
+    WHERE uid_hash IN (p_uid, SHA2(p_uid, 256))
+    LIMIT 1;
+
+    -- Doctor of the trip
+    SELECT id_doctor INTO v_doctor_id
+    FROM viaje
+    WHERE id_viaje = p_trip_id;
+
+    IF v_card_id IS NULL THEN
+        SET v_result = 'DENEGADO', v_reason = 'Tarjeta no registrada';
+    ELSEIF v_card_status <> 'ACTIVA' THEN
+        SET v_result = 'DENEGADO', v_reason = CONCAT('Tarjeta ', v_card_status);
+    ELSEIF v_doctor_id IS NULL OR v_card_user <> v_doctor_id THEN
+        SET v_result = 'DENEGADO', v_reason = 'La tarjeta no es del doctor del viaje';
+    ELSE
+        SET v_result = 'PERMITIDO', v_reason = 'Tarjeta del doctor del viaje';
+    END IF;
+
+    INSERT INTO registro_acceso (uid_detectado_hash, fecha_hora, resultado, motivo, id_viaje, id_tarjeta)
+    VALUES (p_uid, NOW(), v_result, v_reason, p_trip_id, v_card_id);
+    SET v_access_id = LAST_INSERT_ID();
+
+    SELECT r.id_acceso, r.uid_detectado_hash, r.fecha_hora, r.resultado, r.motivo,
+           r.id_viaje, r.id_tarjeta,
+           u.id_usuario, NULLIF(CONCAT_WS(' ', u.nombre, u.apellido_pat), '') AS nombre_usuario, u.tipo_usuario
+    FROM registro_acceso r
+    LEFT JOIN tarjeta_rfid t ON t.id_tarjeta = r.id_tarjeta
+    LEFT JOIN usuario u      ON u.id_usuario = t.id_usuario
+    WHERE r.id_acceso = v_access_id;
+END $$
+
+
+-- 16. Is there an authorized access in force for the trip?
+--     Authorized (is_authorized = 1) while the latest PERMITIDO card read of
+--     the trip is at most p_valid_seconds old (60 = one minute).
+--     Always returns one row; the access columns are NULL when there is none.
+--     segundos_restantes: seconds left of the authorization (0 if none).
+DROP PROCEDURE IF EXISTS sp_access_status_by_trip $$
+CREATE PROCEDURE sp_access_status_by_trip(
+    IN p_trip_id       INT,
+    IN p_valid_seconds INT
+)
+BEGIN
+    SELECT p_trip_id AS id_viaje,
+           CASE WHEN a.id_acceso IS NULL THEN 0 ELSE 1 END AS is_authorized,
+           COALESCE(GREATEST(0, p_valid_seconds - TIMESTAMPDIFF(SECOND, a.fecha_hora, NOW())), 0)
+               AS segundos_restantes,
+           a.id_acceso, a.fecha_hora,
+           NULLIF(CONCAT_WS(' ', u.nombre, u.apellido_pat), '') AS nombre_usuario
+    FROM (SELECT 1 AS una_fila) x
+    LEFT JOIN (
+        SELECT id_acceso, fecha_hora, id_tarjeta
+        FROM registro_acceso
+        WHERE id_viaje = p_trip_id
+          AND resultado = 'PERMITIDO'
+          AND fecha_hora >= NOW() - INTERVAL p_valid_seconds SECOND
+        ORDER BY fecha_hora DESC, id_acceso DESC
+        LIMIT 1
+    ) a ON TRUE
+    LEFT JOIN tarjeta_rfid t ON t.id_tarjeta = a.id_tarjeta
+    LEFT JOIN usuario u      ON u.id_usuario = t.id_usuario;
 END $$
 
 DELIMITER ;

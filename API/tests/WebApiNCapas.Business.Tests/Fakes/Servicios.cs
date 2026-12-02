@@ -22,4 +22,7 @@ public static class Servicios
 
     public static NodoService Nodos(BaseDatosFalsa db) =>
         new(Resolver(db), new LecturaRepositoryFalso(db), Reglas(), NullLogger<NodoService>.Instance);
+
+    public static AccesoService Accesos(BaseDatosFalsa db) =>
+        new(Resolver(db), new AccesoRepositoryFalso(db), Reglas(), NullLogger<AccesoService>.Instance);
 }

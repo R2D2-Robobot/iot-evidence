@@ -14,7 +14,9 @@
 ### Actuadores: LED, BUZZER, VENTILADOR
 ### Eventos: NODO_INICIADO, MOVIMIENTO_DETECTADO, CAJA_ABIERTA, ALARMA_APAGADA,
 ###          TEMPERATURA_ALTA, TEMPERATURA_BAJA, TEMPERATURA_NORMALIZADA, HUMEDAD_ALTA (N1),
-###          PESO_NORMAL, PESO_BAJO, ALARMA_PESO (N3)
+###          PESO_NORMAL, PESO_BAJO, ALARMA_PESO (N3),
+###          APERTURA_AUTORIZADA, APERTURA_NO_AUTORIZADA (N5)
+### Acceso con tarjeta: N4 -> POST /api/accesos; N5 -> GET /api/nodos/{mac}/acceso (isAuthorizedAccess, 60 s)
 ### 3. dotnet run --project src/WebApiNCapas.Api
 ### ===============================================================
 @baseUrl = http://localhost:5057
@@ -134,3 +136,36 @@ POST {{baseUrl}}/api/lecturas
 Content-Type: application/json
 
 { "mac": "{{mac}}", "tipoSensor": "LUZ", "valor": 700 }
+
+### ===============================================================
+### Acceso con tarjeta NFC/RFID (N4 lee la tarjeta, N5 detecta la apertura)
+### Requiere scripts_registro/06_tarjeta_doctor.sql y los sp_access_* de create_stored_procedures.sql
+### ===============================================================
+
+### 13. N4 lee la tarjeta del doctor -> datos.resultado = PERMITIDO, datos.isAuthorizedAccess = true
+###     (el UID también se acepta como "79 24 32 a5")
+POST {{baseUrl}}/api/accesos
+Content-Type: application/json
+
+{ "mac": "{{mac}}", "uid": "792432A5" }
+
+### 14. Tarjeta no registrada -> 201 con datos.resultado = DENEGADO (el intento queda guardado)
+POST {{baseUrl}}/api/accesos
+Content-Type: application/json
+
+{ "mac": "{{mac}}", "uid": "DEADBEEF" }
+
+### 15. N5 al despertar: ¿hay acceso autorizado vigente? (true durante 60 s después del paso 13)
+GET {{baseUrl}}/api/nodos/{{mac}}/acceso
+
+### 16a. N5 con isAuthorizedAccess = true: registra la apertura autorizada
+POST {{baseUrl}}/api/eventos
+Content-Type: application/json
+
+{ "mac": "{{mac}}", "tipoEvento": "APERTURA_AUTORIZADA", "descripcion": "Caja abierta con tarjeta autorizada" }
+
+### 16b. N5 con isAuthorizedAccess = false: enciende el LED rojo y registra la apertura no autorizada
+POST {{baseUrl}}/api/eventos
+Content-Type: application/json
+
+{ "mac": "{{mac}}", "tipoEvento": "APERTURA_NO_AUTORIZADA", "accion": "ENCENDER", "actuadores": ["LED"], "descripcion": "Caja abierta sin tarjeta autorizada" }

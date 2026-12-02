@@ -35,6 +35,12 @@ public class ReglasNegocioOptions
     /// </summary>
     public decimal PesoAdvertenciaMinimo { get; set; } = 10;
 
+    /// <summary>
+    /// Segundos que dura isAuthorizedAccess después de leer una tarjeta autorizada (N4).
+    /// Si N5 detecta la apertura dentro de ese tiempo, la registra como APERTURA_AUTORIZADA.
+    /// </summary>
+    public int AccesoAutorizadoSegundos { get; set; } = 60;
+
     /// <summary>Registros que devuelve un listado si no se indica límite.</summary>
     public int LimiteListadoPorDefecto { get; set; } = 100;
 

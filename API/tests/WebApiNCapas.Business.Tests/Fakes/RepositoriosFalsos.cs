@@ -121,3 +121,21 @@ public class EventoRepositoryFalso(BaseDatosFalsa db) : IEventoRepository
         return Task.FromResult<IEnumerable<Evento>>(db.Eventos.Where(e => e.IdViaje == idViaje).Take(limite ?? int.MaxValue).ToList());
     }
 }
+
+/// <summary>Repositorio de accesos: devuelve lo preparado en la base falsa (la regla real está en las rutinas SQL).</summary>
+public class AccesoRepositoryFalso(BaseDatosFalsa db) : IAccesoRepository
+{
+    public Task<AccesoRegistradoDto> RegistrarAsync(int idViaje, string uid)
+    {
+        db.VerificarDisponible();
+        db.ConsultaRegistroAcceso = (idViaje, uid);
+        return Task.FromResult(db.AccesoRegistrado);
+    }
+
+    public Task<EstadoAccesoDto> ObtenerEstadoAsync(int idViaje, int vigenciaSegundos)
+    {
+        db.VerificarDisponible();
+        db.ConsultaEstadoAcceso = (idViaje, vigenciaSegundos);
+        return Task.FromResult(db.EstadoAcceso);
+    }
+}
