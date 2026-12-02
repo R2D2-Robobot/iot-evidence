@@ -10,11 +10,14 @@
       * false: enciende el LED rojo 5 s y registra APERTURA_NO_AUTORIZADA
               (ENCENDER LED) y luego ALARMA_APAGADA (APAGAR LED).
     Si no hay WiFi o la API no responde, la apertura se trata como NO autorizada.
+  - Doble verificación: un PIR en HIGH solo cuenta como apertura si la LDR también ve
+    luz (LUZ >= UMBRAL_LUZ_APERTURA durante una ventana de 2 s). Si el PIR se activó
+    pero la caja sigue oscura, se descarta como disparo falso y el ciclo es de RUTINA.
 
   Conexiones:
     D0 (GPIO16) -> RST, para despertar del deep sleep
-    PIR -> D5 y tambien a RST (por un diodo/transistor) para despertar al detectar movimiento
-    LDR -> A0     LED RGB -> D8 (rojo), D6 (verde), D7 (azul)
+    PIR -> D2 y tambien a RST (capacitor 1 uF + transistor) para despertar al detectar movimiento
+    LDR -> A0 (divisor: 3V3 -> LDR -> A0 -> ~3 kOhm -> GND; más luz = valor más alto)     LED RGB -> D8 (rojo), D6 (verde), D7 (azul)
 
   Uso:
     pio run -e N5 -t upload
@@ -35,9 +38,11 @@ const char* API_BASE_URL  = "http://10.14.255.113:5000";
 #define ALARMA_DURACION_MS  5000UL                 // LED rojo 5 s en una apertura no autorizada
 #define WIFI_TIMEOUT_MS     20000UL
 #define HTTP_TIMEOUT_MS     4000
+#define UMBRAL_LUZ_APERTURA 600     // igual a ReglasNegocio.UmbralLuzAlerta de la API (calibrado con LDR-testing)
+#define VENTANA_LUZ_MS      2000UL  // tras el PIR, cuánto tiempo se busca luz (la tapa puede tardar en abrirse)
 
 
-#define PIR_PIN       D5
+#define PIR_PIN       D2   // GPIO4, igual que el circuito de despertar
 #define LDR_PIN       A0
 #define LED_ROJO_PIN  D8
 #define LED_VERDE_PIN D6
@@ -162,6 +167,19 @@ bool consultarAccesoAutorizado() {
   return autorizado;
 }
 
+// Doble verificación de apertura: busca LUZ >= UMBRAL_LUZ_APERTURA durante VENTANA_LUZ_MS.
+// Devuelve true en cuanto una lectura supera el umbral; guarda en valorLuz la lectura más alta.
+bool confirmarAperturaConLuz(int& valorLuz) {
+  unsigned long inicio = millis();
+  do {
+    int v = analogRead(LDR_PIN);
+    if (v > valorLuz) valorLuz = v;
+    if (v >= UMBRAL_LUZ_APERTURA) return true;
+    delay(100);
+  } while (millis() - inicio < VENTANA_LUZ_MS);
+  return false;
+}
+
 // Alarma local: LED rojo durante ALARMA_DURACION_MS
 void encenderAlarma() {
   ledColor(true, false, false);
@@ -247,9 +265,22 @@ void setup() {
     // Encendido (el PIR aún no es confiable) o botón de reset sin movimiento
     tipoDespertar = ARRANQUE;
   } else if (pirActivo) {
-    tipoDespertar = MOVIMIENTO;
+    tipoDespertar = MOVIMIENTO;   // se confirma con la LDR más abajo
   } else {
     tipoDespertar = RUTINA;
+  }
+
+  int valorLuz = analogRead(LDR_PIN);
+
+  // 1b. Doble verificación: PIR en HIGH + luz = caja abierta. Sin luz = disparo falso del PIR.
+  if (tipoDespertar == MOVIMIENTO) {
+    if (confirmarAperturaConLuz(valorLuz)) {
+      Serial.printf("PIR en HIGH y luz %d >= %d: apertura confirmada.\n", valorLuz, UMBRAL_LUZ_APERTURA);
+    } else {
+      Serial.printf("PIR en HIGH pero luz %d < %d durante %lu s: disparo falso descartado.\n",
+                    valorLuz, UMBRAL_LUZ_APERTURA, VENTANA_LUZ_MS / 1000);
+      tipoDespertar = RUTINA;
+    }
   }
 
   // 2. Con MOVIMIENTO todavía no se enciende la alarma: primero se pregunta a la API
@@ -260,7 +291,6 @@ void setup() {
     Serial.println(tipoDespertar == ARRANQUE ? "Despertar por ARRANQUE." : "Despertar de RUTINA.");
   }
 
-  int valorLuz = analogRead(LDR_PIN);
   Serial.printf("Lecturas: presencia=%s, luz=%d\n", pirActivo ? "SI" : "NO", valorLuz);
 
   WiFi.mode(WIFI_STA);
